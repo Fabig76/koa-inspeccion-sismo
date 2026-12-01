@@ -803,7 +803,8 @@ let config = { locked: false };
 const urlCache = new Map();
 const itemPath = (uid, id) => `registros/${uid}/items/${id}`;
 const readOnly = () => !Plat.uid || Plat.viewer || (config.locked && !Plat.isOwner);
-const canEditRec = rec => Plat.isOwner || !rec?._uid || (Plat.captura ? rec._uid === Plat.uid && (!rec.lastUid || rec.lastUid === Plat.uid || Plat.roles[rec.lastUid] === 'captura') : rec._uid === Plat.uid || (!Plat.viewer && Plat.roles[rec._uid] === 'captura'));
+const recVacio = r => !!r && !r.status && !(r.hallazgos || []).length && !(r.fotos || []).length && !(r.intentos || []).length;
+const canEditRec = rec => Plat.isOwner || !rec?._uid || (!Plat.viewer && (!Plat.captura || BY_ID[rec.item]?.cell) && (recVacio(rec) || (rec.item && recVacio(recs[rec.item])))) || (Plat.captura ? rec._uid === Plat.uid && (!rec.lastUid || rec.lastUid === Plat.uid || Plat.roles[rec.lastUid] === 'captura') : rec._uid === Plat.uid || (!Plat.viewer && Plat.roles[rec._uid] === 'captura'));
 
 function rebuild() {
   const m = {};
@@ -818,6 +819,7 @@ function hist(rec, accion, extra) {
 async function saveRec(id, rec, accion) {
   if (readOnly()) { toast('La inspección está cerrada: solo lectura'); return false; }
   if (!canEditRec(rec)) { toast('Este registro pertenece a otro inspector'); return false; }
+  if (!Plat.isOwner && rec._uid && rec._uid !== Plat.uid && recVacio(recs[id])) rec._uid = Plat.uid; // registro vacío de otro usuario: pasa a quien lo llena
   if (!profiles[Plat.uid]) await saveProfile({ nombre: inspector?.nombre || Plat.me?.name || 'Administrador', profesion: inspector?.profesion || '', matricula: inspector?.matricula || '', rol: Plat.isOwner ? 'admin' : Plat.captura ? 'captura' : 'inspector' });
   rec._uid = rec._uid || Plat.uid; rec._path = itemPath(rec._uid, id); rec.item = id;
   rec.createdAt = rec.createdAt || Date.now(); rec.updatedAt = Date.now(); rec.lastUid = Plat.uid;

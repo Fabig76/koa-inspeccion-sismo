@@ -173,9 +173,11 @@ const server = http.createServer(async (req, res) => {
         if (isCaptura && !CELDA_RE.test(id)) return json(res, 403, { error: 'El usuario de captura solo registra celdas de fachada' });
         // El ingeniero inspector puede completar lo que levantó un usuario de captura; nadie más toca registros ajenos
         const ownerRole = cur ? users[cur._uid]?.role : null;
-        if (isCaptura && cur && cur.lastUid !== me.user && users[cur.lastUid]?.role !== 'captura') return json(res, 403, { error: 'Esta celda ya fue revisada por el ingeniero' });
-        if (cur && !isAdmin && cur._uid !== me.user && !(me.role === 'inspector' && ownerRole === 'captura')) return json(res, 403, { error: 'Este registro pertenece a otro usuario' });
-        rec._uid = cur?._uid || me.user; if (isAdmin && !cur && rec._uid) rec._uid = String(rec._uid);
+        // Un registro vacío (reabierto, sin resultado ni contenido) no pertenece a nadie: quien lo llene pasa a ser su autor
+        const vacio = cur && !cur.status && !(cur.hallazgos || []).length && !(cur.fotos || []).length && !(cur.intentos || []).length;
+        if (isCaptura && cur && !vacio && cur.lastUid !== me.user && users[cur.lastUid]?.role !== 'captura') return json(res, 403, { error: 'Esta celda ya fue revisada por el ingeniero' });
+        if (cur && !vacio && !isAdmin && cur._uid !== me.user && !(me.role === 'inspector' && ownerRole === 'captura')) return json(res, 403, { error: 'Este registro pertenece a otro usuario' });
+        const pedido = rec._uid; rec._uid = (cur && (!vacio || isAdmin)) ? cur._uid : me.user; if (isAdmin && !cur && pedido) rec._uid = String(pedido);
         // Control de cambios por número de revisión del servidor (no depende del reloj del celular)
         if (cur && cur.lastUid !== me.user && (rec.rev || 0) !== (cur.rev || 0)) return json(res, 409, { error: 'conflicto', current: cur });
         if (cur) version(id, cur, rec, me.user);
