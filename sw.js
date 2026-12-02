@@ -1,5 +1,5 @@
 // Portal KOA · permite abrir el portal sin señal. No guarda datos de la inspección: solo la página y sus archivos.
-const V = 'koa-v4-10';
+const V = 'koa-v4-11';
 const BASE = ['./', 'config.js', 'manifest.webmanifest', 'icono-192.png', 'vendor/three.module.min.js', 'vendor/OrbitControls.js'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => Promise.all(BASE.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => { }))))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
