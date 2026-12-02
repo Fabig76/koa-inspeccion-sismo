@@ -105,6 +105,11 @@ h2,h3,h4{letter-spacing:-.3px}
 .canvas3d .hover{position:absolute;right:12px;top:12px;font-size:12.5px;font-weight:600;background:rgba(255,255,255,.88);padding:6px 11px;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.08);pointer-events:none;opacity:0;transition:opacity .15s}
 .canvas3d .mode3d{position:absolute;left:12px;top:12px;border:0;border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:600;background:rgba(255,255,255,.9);color:#0a84ff;box-shadow:0 4px 14px rgba(0,0,0,.1);cursor:pointer}
 [data-theme=dark] .canvas3d .mode3d{background:rgba(30,30,36,.9)}
+.leg3d{margin-top:12px;font-size:12.5px;line-height:1.35;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+.leg3d b{font-size:13px;flex-basis:100%}.leg3d .k{display:inline-flex;align-items:center;gap:6px}.leg3d i{width:13px;height:13px;border-radius:3px;flex:none;display:inline-block}
+.leg3d .rows{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:4px 14px}
+.leg3d .rows button{display:grid;grid-template-columns:14px 70px 38px 1fr;align-items:center;gap:6px;border:0;background:rgba(127,127,127,.08);padding:6px 8px;font-size:12.5px;color:inherit;text-align:left;border-radius:8px;cursor:pointer}
+.leg3d .rows button:hover{background:rgba(10,132,255,.14)}.leg3d em{font-style:normal;font-weight:700;text-align:right}.leg3d small{opacity:.7;font-size:11.5px;white-space:nowrap}
 .canvas3d .fallback{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px;text-align:center;padding:20px}
 .lbl3d{position:absolute;transform:translate(-50%,-50%);font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:999px;color:#fff;pointer-events:none;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.15)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:12px;color:var(--muted)}
@@ -1268,6 +1273,8 @@ async function buildingScene(el, onPick) {
   const hover = document.createElement('div'); hover.className = 'hover'; el.appendChild(hover);
   const tip = document.createElement('div'); tip.className = 'tip'; tip.textContent = 'Arrastre para girar · toque un piso'; el.appendChild(tip);
   const tog = document.createElement('button'); tog.type = 'button'; tog.className = 'mode3d'; el.appendChild(tog);
+  const leg = el.nextElementSibling?.classList.contains('legend') ? el.nextElementSibling : el.parentNode.appendChild(document.createElement('div')); leg.className = 'leg3d';
+  leg.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) onPick(+b.dataset.f); });
   const scene = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(36, W() / H(), 0.5, 1000);
   cam.position.set(66, 40, 84);
@@ -1374,6 +1381,7 @@ async function buildingScene(el, onPick) {
   // Colorear por avance: cada apartamento sobre su fachada y la franja de cada piso
   let porPiso = false;
   const colorize = () => {
+    const filas = [];
     for (const [f, m] of Object.entries(floors)) {
       const its = floorItems(+f); if (!its.length) continue;
       const st = stats(its); let sevMax = -1;
@@ -1386,8 +1394,13 @@ async function buildingScene(el, onPick) {
       if (+f < 0 || porPiso) m.material.color.copy(c); else m.material.color.setHex(+f === 12 ? 0xb9bec8 : 0xf1efe9);
       if (rings[f]) { rings[f].material.color.copy(c); rings[f].material.emissive.copy(c); rings[f].material.emissiveIntensity = .35; rings[f].visible = !porPiso && tocado; }
       m.userData.info = `${m.userData.label} · ${st.done}/${st.total} elementos (${st.pct}%)` + (st.con ? ` · ${st.con} con daño` : '');
+      filas.push({ f: +f, n: m.userData.label.split(' · ')[0], c: '#' + c.getHexString(), st, sev: sevMax });
     }
     faces.forEach(drawFace); draw7();
+    const ch = (col, t) => `<span class="k"><i style="background:${col}"></i>${t}</span>`;
+    leg.innerHTML = porPiso
+      ? `<b>Qué significan los colores</b><span class="k"><i style="background:linear-gradient(90deg,#d7deea,#34c759);width:34px"></i>de gris a verde: cuánto del piso ya se revisó</span>${ch('#ff9f0a', 'hay daño moderado en el piso')}${ch('#ff3b30', 'hay daño severo')}${ch('#af52de', 'hay daño crítico')}<b style="margin-top:6px">Avance de cada piso</b><div class="rows">${filas.sort((a, b) => b.f - a.f).map(r => `<button type="button" data-f="${r.f}"><i style="background:${r.c}"></i><span>${esc(r.n)}</span><em>${r.st.pct}%</em><small>${r.st.con ? r.st.con + ' con daño' : r.st.done ? 'va sin daño' : 'sin revisar'}</small></button>`).join('')}</div>`
+      : `<b>Colores sobre la fachada</b>${ch('#f4f3ee;border:1px solid #999', 'sin color: pendiente')}${ch('#34c759', 'sin daño')}${ch('#30b0c7', 'levantado, por clasificar')}${ch(SEV.leve.c, 'leve')}${ch(SEV.moderado.c, 'moderado')}${ch(SEV.severo.c, 'severo')}${ch(SEV.critico.c, 'crítico')}<span class="k" style="opacity:.8">La línea de color en un piso indica su avance general.</span>`;
   };
   const setMode = v => { porPiso = v; real.visible = !v; tog.textContent = v ? 'Ver fachadas reales' : 'Ver avance por piso'; for (let f = 1; f <= 11; f++) floors[f].scale.y = v ? .93 : 1; colorize(); };
   tog.onclick = () => setMode(!porPiso); setMode(false);
