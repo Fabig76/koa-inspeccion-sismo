@@ -13,27 +13,27 @@ La cuadrícula de 744 celdas (fachada × bajada × piso) resultó imposible de u
 | Cara | Descripción | Apartamentos por piso (2 a 11) | Piso 1 |
 |---|---|---|---|
 | F1 | Entrada, eje H | 01, 02, 04, 06 | 101, 102, 104 + acceso/admón/local 1 |
-| F2 | Oriental, eje 9 | 06 (costado), 07, 09, 11 | local 1, 107, 109, 111 |
+| F2 | Oriental, eje 9 | 06 (costado, muro ciego), 07, 09, 11 | local 1, 107, 109, 111 |
 | F3 | Testero norte, eje A | 11, 12 | 111, 112 |
 | F4 | Interior del ala, eje 7 (desde la terraza) | 12, 10, 08 | 112, 110 + portería |
-| F5 | Interior de la base, eje F (desde la terraza) | 08 (costado), 05, 03 | 105, 103 + hall |
+| F5 | Interior de la base, eje F (desde la terraza) | 05, 03 | 105, 103 |
 | F6 | Testero occidental, eje 1 | 01 | 101 + terraza |
 | F7 | Frente diagonal a la vía a Montenegro | — (local comercial 2 y borde de la terraza) | — |
 
-Pendiente de confirmar en sitio: ubicación del 06 y el 08; piso 1 de F4 y F5; piso 2 (se asume igual al piso tipo).
+Verificado contra los planos de la licencia (plantas de piso 1, piso 2 y piso tipo 3 a 11, y las cuatro fachadas): el costado oriental del 06 es muro ciego (sus ventanas dan a F1) y entre el 06 y el 07 hay un vacío con vigas (franja `F2-FR2`); las aberturas del 08 dan solo a F4; en F5 la franja junto al eje 7 lleva la ventana de la alcoba principal del 05; en piso 1, bajo el 08, están la portería y el hall (F4); el piso 2 es igual al piso tipo, salvo que el 206 tiene terraza sobre el acceso en lugar de balcón.
 
 ### 2.2 Fichas (elementos de inspección)
 
 | Tipo | Código | Cantidad |
 |---|---|---|
-| Apartamento por cara (pisos 2 a 11: 17 por piso) | `F1-A1102` | 170 |
+| Apartamento por cara (pisos 2 a 11: 16 por piso) | `F1-A1102` | 160 |
 | Apartamento por cara, piso 1 | `F1-A102` | 13 |
-| Franja azul (altura completa; el daño indica el piso) | `F1-FR1` | 11 |
+| Franja azul (altura completa; el daño indica el piso) | `F1-FR1` | 12 |
 | Remate de cubierta, uno por cara | `F1-REM` | 6 |
-| Tramos de piso 1 que no son apartamento | `F1-T1` | 5 |
+| Tramos de piso 1 que no son apartamento | `F1-T1` | 4 |
 | Tramos de sótano a la vista (F2 y F3) | `F2-S1` | 3 |
 | Tramos del frente F7 | `F7-T1` | 7 |
-| **Total fachada** | | **215** |
+| **Total fachada** | | **205** |
 
 ### 2.3 Partes dentro de cada ficha de apartamento
 
@@ -64,14 +64,14 @@ La dilatación doble de placa se registra como parte "dilatación superior" del 
 
 | Sección | Hoy (elementos) | Hoy (peso) | Versión 4 (elementos) | Versión 4 (peso) |
 |---|---|---|---|---|
-| Fachadas | 744 | 68,4 % | 215 | 38,5 % |
-| Apartamentos (2 muros) | 260 | 23,9 % | 260 | 46,5 % |
-| Áreas comunes | 71 | 6,5 % | 71 | 12,7 % |
-| Locales y depósitos | 13 | 1,2 % | 13 | 2,3 % |
-| **Total** | **1.088** | | **559** | |
+| Fachadas | 744 | 68,4 % | 205 | 37,3 % |
+| Apartamentos (2 muros) | 260 | 23,9 % | 260 | 47,4 % |
+| Áreas comunes | 71 | 6,5 % | 71 | 12,9 % |
+| Locales y depósitos | 13 | 1,2 % | 13 | 2,4 % |
+| **Total** | **1.088** | | **549** | |
 
 - El avance **por sección** no cambia: lo ya registrado en áreas comunes y apartamentos conserva su porcentaje dentro de su sección.
-- El avance **general** sube sin registrar nada nuevo, porque el total baja de 1.088 a 559. Con los 102 registros con datos que había el 2 de diciembre, el tope pasa de 9,4 % a 18,2 %. Es un cambio de base de cálculo, no trabajo adicional; se dejará una nota fechada en el informe y en la auditoría.
+- El avance **general** sube sin registrar nada nuevo, porque el total baja de 1.088 a 549. Con los 102 registros con datos que había el 2 de diciembre, el tope pasa de 9,4 % a 18,6 %. Es un cambio de base de cálculo, no trabajo adicional; se dejará una nota fechada en el informe y en la auditoría.
 - El avance general cuenta elementos, no esfuerzo. Si se quiere que refleje esfuerzo, se puede añadir un avance ponderado por sección (opcional, no incluido).
 
 ## 6. Reglas para no romper nada

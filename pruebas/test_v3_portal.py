@@ -26,7 +26,7 @@ async def main():
         # ---------- técnico (captura) en celular ----------
         ctx,pg=await newpage(b,True); await login(pg,'tec1','InspPrueba123')
         navs=await pg.eval_on_selector_all('#nav button','els=>els.map(e=>e.dataset.view)'); T('captura solo ve fachadas y perfil',navs==['fachadas','ajustes'])
-        T('celdas generadas', await pg.evaluate("__koa.ITEMS.filter(i=>i.cell).length")==215)
+        T('celdas generadas', await pg.evaluate("__koa.ITEMS.filter(i=>i.cell).length")==205)
         await pg.click('[data-desc="F1|1"]')
         if await pg.query_selector('#profGo'):
             await pg.fill('#in_nombre','Técnico Uno'); await pg.click('#profGo')
@@ -110,7 +110,7 @@ async def main():
         # ---------- administrador ----------
         ctx,pg=await newpage(b); await login(pg,'admin1','AdminPrueba123')
         await pg.click('[data-view="admin"]'); await pg.wait_for_selector('#fachTbl')
-        T('inventario v4', await pg.evaluate("__koa.ITEMS.length")==559 and await pg.evaluate("__koa.ITEMS.filter(i=>i.cell).length")==215)
+        T('inventario v4', await pg.evaluate("__koa.ITEMS.length")==549 and await pg.evaluate("__koa.ITEMS.filter(i=>i.cell).length")==205)
         T('ids válidos y únicos', await pg.evaluate("new Set(__koa.ITEMS.map(i=>i.id)).size===__koa.ITEMS.length && __koa.ITEMS.every(i=>/^[A-Za-z0-9_.:-]{1,80}$/.test(i.id))"))
         T('aviso de respaldo', 'Respaldo en Drive' in await pg.inner_text('#view'))
         await pg.screenshot(path='/tmp/koa-admin.png',full_page=True)
