@@ -150,6 +150,7 @@ h2,h3,h4{letter-spacing:-.3px}
 .dlines{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
 .dlines button{border:0;border-radius:14px;background:#0a84ff;color:#fff;padding:12px 10px;min-height:76px;display:flex;flex-direction:column;gap:2px;align-items:flex-start;text-align:left;cursor:pointer;box-shadow:0 3px 10px rgba(10,132,255,.35)}
 .dlines button b{font-size:17px}.dlines button small{font-size:12px;opacity:.9}
+.dlines button.alt{background:#5b6b82;box-shadow:none}
 .dlines button.done{background:#34c759;box-shadow:none}
 .ftabs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
 .ftabs button{border:2px solid rgba(10,132,255,.35);background:rgba(127,127,127,.10);color:var(--text);border-radius:14px;padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:2px;min-height:92px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.08)}
@@ -683,7 +684,7 @@ addSec('comunes', 'inst', 'Instalaciones y equipos comunes', null, 'Todo el edif
   ['gas', 'Red de gas común', 'Tuberías a la vista, centros de medición y soportes.'],
   ['rci', 'Red contra incendio y señalización', 'Gabinetes, tuberías, detectores, señalización y luces de emergencia.']
 ]);
-// Fachadas exteriores: cuadrícula de celdas por fachada, bajada (franja vertical de un descenso en cuerda) y piso.
+// Fachadas exteriores: una ficha por apartamento y cara, franjas azules, remates y tramos (versión 4).
 // Versión 4: cada cara se dibuja por apartamentos. Aberturas tomadas de los planos de fachada: V ventana, P ventanal con baranda, B balcón volado.
 // Columnas: a = apartamento (n, ancho, aberturas) · s = franja azul (clave, etiqueta, ancho, con ventana). p1 = lo que hay en el piso 1 bajo cada columna.
 const A_ = (n, w, o) => ({ t: 'a', n, w, o }), S_ = (k, l, w, h) => ({ t: 's', k, l, w, h }), O_ = (k, l) => ({ t: 'o', k, l });
@@ -1066,7 +1067,7 @@ function onRemoteChange(force) {
 }
 
 // ---------- Reglas de completitud ----------
-function issues(rec) {
+function issues(rec, id) {
   const e = [];
   if (!rec || !rec.status) return ['Elemento sin inspeccionar'];
   const st = rec.status;
@@ -1083,7 +1084,7 @@ function issues(rec) {
   if (st === 'con_dano') {
     const hs = rec.hallazgos || [];
     if (!hs.length) e.push('Registre al menos un daño');
-    if (BY_ID[rec.item]?.parts && hs.some(h => !h.parte)) e.push('Indique en qué parte está cada daño (muro, ventana, balcón, dilatación o piso)');
+    if (BY_ID[id || rec.item]?.parts && hs.some(h => !h.parte)) e.push('Indique en qué parte está cada daño (muro, ventana, balcón, dilatación o piso)');
     hs.forEach((h, i) => {
       const p = `Daño ${i + 1}: `;
       if (!h.elemento) e.push(p + 'seleccione el elemento afectado');
@@ -1121,7 +1122,7 @@ function itemState(id) {
   const r = recs[id];
   if (!r || !r.status) return 'pendiente';
   if (r.status === 'no_acceso') return (r.definitivo && (r.intentos || []).length >= 2) ? 'no_acceso_def' : 'no_acceso';
-  if (!issues(r).length) return r.status;
+  if (!issues(r, id).length) return r.status;
   return BY_ID[id]?.cell && capOK(r) && !(r.perdidas || []).length ? 'por_clasificar' : 'incompleto';
 }
 const isDone = id => ['sin_dano', 'con_dano', 'no_aplica', 'no_acceso_def'].includes(itemState(id));
@@ -1657,7 +1658,7 @@ function vFachadas() {
     <div class="legend"><span><i style="background:#ECEAE4;border:1px solid #888"></i>Pendiente</span><span><i style="background:#34c759"></i>Sin daño</span><span><i style="background:#30b0c7"></i>Levantado · por clasificar</span><span><i style="background:#ffb340"></i>Incompleto</span><span><i style="background:${SEV.leve.c}"></i>Leve</span><span><i style="background:${SEV.moderado.c}"></i>Moderado</span><span><i style="background:${SEV.severo.c}"></i>Severo</span><span><i style="background:${SEV.critico.c}"></i>Crítico</span><span><i style="background:${STATUS.no_acceso.c}"></i>Sin acceso</span></div></div>
   ${porClas.length ? `<div class="card glass" style="margin-bottom:16px"><h3 style="margin-top:0">Por clasificar (${porClas.length})</h3><p class="muted" style="font-size:12.5px;margin-top:-4px">Fichas levantadas en fachada que esperan la clasificación del ingeniero.</p><div class="pend-list">${porClas.slice(0, 300).map(it => `<button data-item="${it.id}"><span class="dot" style="background:#30b0c7"></span>${esc(it.id)}<small>${(recs[it.id].hallazgos || []).length} daño(s) · ${esc(nameOf(recs[it.id]._uid))}</small></button>`).join('')}</div></div>` : ''}
   <div class="ftabs" id="fachTabs">${FACH.map(x => { const t = stats(SECTIONS.find(q => q.id === 'f-' + x.id).items), pc = t.total ? Math.round(t.done / t.total * 100) : 0; return `<button class="${x.id === f.id ? 'on' : ''}" data-fsel="${x.id}"><b>${x.id}</b><span class="fn">${esc(x.nombre.split(/[(,]/)[0].trim())}</span><span class="fc">${t.done} de ${t.total} fichas${t.clas ? ' · ' + t.clas + ' por clasificar' : ''}</span><i><u style="width:${pc}%"></u></i></button>`; }).join('')}</div>
-  ${f.cols.length && !Plat.viewer ? `<div class="card glass" style="margin-bottom:14px"><h3 style="margin:0 0 4px">Iniciar descenso en ${f.id}</h3><p class="muted" style="font-size:12.5px;margin:0 0 10px">Toque la línea por la que va a bajar. Están en el orden en que se ven desde afuera, de izquierda a derecha.</p><div class="dlines">${f.cols.map((c, j) => { const ids = f.lineas[j] || [], dn = ids.filter(id => itemState(id) !== 'pendiente').length; return `<button data-desc="${f.id}|${j}" class="${ids.length && dn === ids.length ? 'done' : ''}"><b>${c.t === 'a' ? 'Línea ' + c.n : 'Franja azul'}</b><small>${c.t === 'a' ? 'Aptos ' + ids.map(id => BY_ID[id].apto).filter(Boolean).slice(0, 1) + ' a ' + ids.map(id => BY_ID[id].apto).filter(Boolean).slice(-1) : esc(c.l || 'de arriba abajo')}</small><small>${dn} de ${ids.length} ▼</small></button>`; }).join('')}</div></div>` : ''}
+  ${f.cols.length && !Plat.viewer ? `<div class="card glass" style="margin-bottom:14px"><h3 style="margin:0 0 4px">Iniciar descenso en ${f.id}</h3><p class="muted" style="font-size:12.5px;margin:0 0 10px">Toque la línea por la que va a bajar. Están en el orden en que se ven desde afuera, de izquierda a derecha.</p><div class="dlines">${f.cols.map((c, j) => { const ids = f.lineas[j] || [], dn = ids.filter(id => itemState(id) !== 'pendiente').length; return `<button data-desc="${f.id}|${j}" class="${ids.length && dn === ids.length ? 'done' : ''}"><b>${c.t === 'a' ? 'Línea ' + c.n : 'Franja azul'}</b><small>${c.t === 'a' ? 'Aptos ' + ids.map(id => BY_ID[id].apto).filter(Boolean).slice(0, 1) + ' a ' + ids.map(id => BY_ID[id].apto).filter(Boolean).slice(-1) : esc(c.l || 'de arriba abajo')}</small><small>${dn} de ${ids.length} ▼</small></button>`; }).join('')}${[[`${f.id}-REM`, 'Remate', 'borde de cubierta'], ...(f.sot || []).map(z => [`${f.id}-${z[0]}`, 'Sótano', z[1]])].filter(z => BY_ID[z[0]]).map(z => `<button data-item="${z[0]}" class="alt ${itemState(z[0]) !== 'pendiente' ? 'done' : ''}"><b>${z[1]}</b><small>${esc(z[2])}</small><small>${itemState(z[0]) !== 'pendiente' ? 'levantado' : 'pendiente'}</small></button>`).join('')}</div></div>` : ''}
   <div class="fac glass" id="sec-${s.id}"><div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">${keyPlan(f.id, 150) ? `<div style="flex:none">${keyPlan(f.id, 150)}</div>` : ''}<div style="flex:1;min-width:240px"><h3>${esc(s.name)}</h3><div class="muted">${esc(f.ejes || '')} · ${st.done}/${st.total} fichas completas${st.clas ? ` · <b>${st.clas} por clasificar</b>` : ''}</div><div class="muted" style="font-size:12px;margin-top:6px">${f.cols.length ? 'El dibujo muestra la cara vista desde afuera, de izquierda a derecha. En el plano, la línea naranja es esta cara y el punto azul es desde dónde se mira.' : 'Este frente no tiene apartamentos: se registra por tramos.'}</div></div></div>${elevHTML(f, true)}</div>`;
   $('#fachTabs').onclick = e => { const b = e.target.closest('[data-fsel]'); if (b) { fachSel = b.dataset.fsel; vFachadas(); } };
 }
@@ -1731,7 +1732,7 @@ async function descMove(to) {
   const d = desc.draft, ro = readOnly() || !canEditRec(d);
   if (to > desc.i && !ro) {
     if (!d.status && !await ask('Ficha sin revisar', `${desc.id} queda pendiente. ¿Continuar de todos modos?`, { ok: 'Continuar' })) return;
-    if (d.status === 'con_dano' && !capOK(d) && !await ask('Falta información', 'Algún daño de esta ficha no tiene tipo o no tiene foto. ¿Continuar de todos modos?', { ok: 'Continuar' })) return;
+    if (d.status === 'con_dano' && (!capOK(d) || (BY_ID[desc.id]?.parts && d.hallazgos.some(h => !h.parte))) && !await ask('Falta información', 'Algún daño de esta ficha no tiene parte, tipo o foto. ¿Continuar de todos modos?', { ok: 'Continuar' })) return;
   }
   if (!desc) return;
   if (to >= desc.ids.length) { const pend = desc.ids.filter(id => itemState(id) === 'pendiente').length; closeSheet(); toast(pend ? `Línea terminada · quedan ${pend} fichas pendientes` : 'Línea terminada y completa'); return; }
@@ -1999,7 +2000,7 @@ function hzHTML(h, i, it) {
 function renderIssues() {
   const d = ed.draft; const box = $('#issuesBox'); if (!box) return;
   if (!d.status) { box.innerHTML = ''; return; }
-  const e = issues(d), w = warnings(d);
+  const e = issues(d, ed.id), w = warnings(d);
   box.innerHTML = (e.length ? `<div class="issues"><b>Para dar por completo este elemento falta:</b><ul>${e.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : `<div class="okbox">✓ Elemento completo · ${outbox[ed.id] ? 'pendiente de envío' : 'enviado al servidor'} ${fdt(recs[ed.id]?.updatedAt)}</div>`) +
     (w.length ? `<div class="issues" style="margin-top:10px;background:rgba(10,132,255,.1);border-color:rgba(10,132,255,.3);color:#0b4f9c"><b>Verifique (no bloquea):</b><ul>${w.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '');
 }
@@ -2430,7 +2431,7 @@ function localGate() {
     <button class="btn primary" id="gB" type="submit" style="width:100%;justify-content:center;padding:12px">Iniciar sesión</button>
     <div class="err" id="gE" role="alert" style="min-height:20px;color:var(--red);font-size:13px;margin-top:12px"></div>
     <div class="foot">Sismo del 10 de agosto de 2026 · Armenia, Quindío</div></form>`;
-  setTimeout(() => $('#gU').focus(), 50);
+  setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) $('#gU')?.focus(); }, 50);
   return new Promise(resolve => {
     let fails = +(localStorage.getItem('koa_fallos') || 0), until = +(localStorage.getItem('koa_bloqueo') || 0);
     $('#gateForm').onsubmit = async ev => {
@@ -2464,7 +2465,7 @@ function setupGate() {
     <div class="f" style="text-align:left;margin-bottom:14px"><label for="sP2">Repita la contraseña</label><input id="sP2" type="password" autocomplete="new-password" required></div>
     <button class="btn primary" id="sB" type="submit" style="width:100%;justify-content:center;padding:12px">Crear administrador</button>
     <div class="err" id="sE" role="alert" style="min-height:20px;color:var(--red);font-size:13px;margin-top:12px"></div></form>`;
-  setTimeout(() => $('#sU').focus(), 50);
+  setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) $('#sU')?.focus(); }, 50);
   return new Promise(resolve => {
     $('#setupForm').onsubmit = async ev => {
       ev.preventDefault(); const e = $('#sE'); e.textContent = '';
@@ -2489,7 +2490,7 @@ function serverGate(health) {
     <button class="btn primary" id="gB" type="submit" style="width:100%;justify-content:center;padding:12px">Iniciar sesión</button>
     <div class="err" id="gE" role="alert" style="min-height:20px;color:var(--red);font-size:13px;margin-top:12px"></div>
     <div class="foot">Sismo del 10 de agosto de 2026 · Armenia, Quindío</div></form>`;
-  setTimeout(() => $('#gU').focus(), 50);
+  setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) $('#gU')?.focus(); }, 50);
   return new Promise(resolve => {
     $('#gateForm').onsubmit = async ev => {
       ev.preventDefault(); const e = $('#gE'), b = $('#gB'); e.textContent = ''; b.disabled = true; b.textContent = 'Verificando…';
@@ -2590,7 +2591,7 @@ if ('serviceWorker' in navigator && !window.claude?.use) navigator.serviceWorker
   Sync.start(); Sync.pill();
   render();
 })();
-window.__koa = { ITEMS, SECTIONS, recs: () => recs, stats, Plat, outbox: () => outbox, ed: () => ed, desc: () => desc, itemState, FACH: () => FACH, Sync };
+window.__koa = { ITEMS, SECTIONS, recs: () => recs, stats, Plat, outbox: () => outbox, ed: () => ed, desc: () => desc, itemState, issues, go, FACH: () => FACH, Sync };
 
 </script>
 </body>

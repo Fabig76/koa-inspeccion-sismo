@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Servidor del Portal de Inspección KOA · v3 (Node 18+, sin dependencias)
+ * Servidor del Portal de Inspección KOA · v4 (Node 18+, sin dependencias)
  *
  *  - Sirve el portal (index.html + vendor) y una API JSON.
  *  - Usuarios con rol: admin (administración), inspector (ingeniero), captura (técnico de fachada) y consulta (solo lectura). Acceso con usuario y contraseña.
@@ -170,12 +170,12 @@ const server = http.createServer(async (req, res) => {
         let rec; try { rec = JSON.parse(await body(req, 2e6)); } catch { return json(res, 400, { error: 'Registro inválido' }); }
         if (!rec || typeof rec !== 'object' || Array.isArray(rec) || !['', 'sin_dano', 'con_dano', 'no_acceso', 'no_aplica'].includes(rec.status || '')) return json(res, 400, { error: 'Registro inválido' });
         const cur = state.items[id];
-        if (isCaptura && !CELDA_RE.test(id)) return json(res, 403, { error: 'El usuario de captura solo registra celdas de fachada' });
+        if (isCaptura && !CELDA_RE.test(id)) return json(res, 403, { error: 'El usuario de captura solo registra fichas de fachada' });
         // El ingeniero inspector puede completar lo que levantó un usuario de captura; nadie más toca registros ajenos
         const ownerRole = cur ? users[cur._uid]?.role : null;
         // Un registro vacío (reabierto, sin resultado ni contenido) no pertenece a nadie: quien lo llene pasa a ser su autor
         const vacio = cur && !cur.status && !(cur.hallazgos || []).length && !(cur.fotos || []).length && !(cur.intentos || []).length;
-        if (isCaptura && cur && !vacio && cur.lastUid !== me.user && users[cur.lastUid]?.role !== 'captura') return json(res, 403, { error: 'Esta celda ya fue revisada por el ingeniero' });
+        if (isCaptura && cur && !vacio && cur.lastUid !== me.user && users[cur.lastUid]?.role !== 'captura') return json(res, 403, { error: 'Esta ficha ya fue revisada por el ingeniero' });
         if (cur && !vacio && !isAdmin && cur._uid !== me.user && !(me.role === 'inspector' && ownerRole === 'captura')) return json(res, 403, { error: 'Este registro pertenece a otro usuario' });
         const pedido = rec._uid; rec._uid = (cur && (!vacio || isAdmin)) ? cur._uid : me.user; if (isAdmin && !cur && pedido) rec._uid = String(pedido);
         // Control de cambios por número de revisión del servidor (no depende del reloj del celular)
@@ -240,4 +240,4 @@ const server = http.createServer(async (req, res) => {
     return json(res, 404, { error: 'no encontrado' });
   } catch (e) { json(res, 500, { error: String(e.message || e) }); }
 });
-server.listen(PORT, () => console.log(`Portal KOA v3 en http://localhost:${PORT} · datos en ${DATA} · ${Object.keys(users).length} usuario(s) · orígenes externos: ${ORIGENES.join(', ') || 'ninguno'}`));
+server.listen(PORT, () => console.log(`Portal KOA v4 en http://localhost:${PORT} · datos en ${DATA} · ${Object.keys(users).length} usuario(s) · orígenes externos: ${ORIGENES.join(', ') || 'ninguno'}`));

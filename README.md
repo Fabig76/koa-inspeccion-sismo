@@ -66,14 +66,14 @@ El destino se configura en `/etc/koa-respaldo.env` con `DRIVE_WEBHOOK`, la direc
 | | Administrador | Inspector (ingeniero) | Captura de fachada | Consulta |
 |---|---|---|---|---|
 | Ver secciones, daños y fotos | ✅ | ✅ | solo fachadas | ✅ |
-| Inspeccionar y registrar | ✅ | ✅ sus registros y los de captura | ✅ solo celdas de fachada | — |
+| Inspeccionar y registrar | ✅ | ✅ sus registros y los de captura | ✅ solo fichas de fachada | — |
 | Clasificar daños levantados en fachada | ✅ | ✅ | — | — |
-| Usuarios, cuadrícula de fachadas, cierre de la inspección | ✅ | — | — | — |
+| Usuarios, cierre de la inspección | ✅ | — | — | — |
 | Ver versiones anteriores de un registro | ✅ | — | — | — |
 | Informe y cuadro de cantidades (CSV) | ✅ | ✅ | — | ✅ |
 | Borrar datos del servidor | nadie | nadie | nadie | nadie |
 
-El servidor aplica estas reglas; la página solo las refleja. Una celda de fachada que el ingeniero ya revisó queda en solo lectura para el usuario de captura.
+El servidor aplica estas reglas; la página solo las refleja. Una ficha de fachada que el ingeniero ya revisó queda en solo lectura para el usuario de captura.
 
 ## Fachadas: levantamiento por apartamentos (versión 4)
 
@@ -81,7 +81,13 @@ El servidor aplica estas reglas; la página solo las refleja. Una celda de facha
 - Cada daño se ubica en una **parte** de la ficha (muro, ventana 1…n, ventanal con baranda, balcón · antepecho, balcón · borde inferior, dilatación superior; en las franjas, el piso). El código del daño, p. ej. `F1-A1102-D1`, se marca con tiza y queda estampado en las fotos.
 - La distribución de cada cara está en `FACH_DEF` (index.html), tomada de los planos de la licencia; **Administración → Fachadas** la muestra en modo lectura.
 - **Modo descenso** (botón `02 ▼` sobre cada línea de apartamentos): pantalla de botones grandes para el técnico. Por cada ficha: *Sin daño* (foto), *Hay daño* (parte, daño típico, foto general, foto de detalle con regla, medidas, nota de voz) o *No se pudo revisar*.
-- El ingeniero ve las celdas levantadas en **Por clasificar** y completa severidad, atribución, reparación, cantidad y comentario.
+- El ingeniero ve las fichas levantadas en **Por clasificar** y completa severidad, atribución, reparación, cantidad y comentario.
+
+## Modelo 3D de la pantalla de inicio
+
+- Muestra el edificio con sus fachadas (misma distribución de `FACH_DEF`), los colores reales (azul en franjas y muros ciegos, balcones amarillos), calles, andenes, rampas y las puertas vehiculares de los sótanos −1 (cara oriental, ejes C–D) y −2 (testero norte, ejes 7–8), tomadas de las plantas de la licencia.
+- **Avance:** el recuadro de cada apartamento se pinta sobre la fachada según el estado de su ficha, y una línea de color marca el avance general de cada piso. El botón **Ver avance por piso** cambia a la vista por pisos con su leyenda y la tabla de porcentajes.
+- El terreno, los árboles y los anchos de vía son una ambientación aproximada.
 - El informe se puede generar por partes (una fachada a la vez) e incluye el **plano de daños** de cada fachada.
 
 ## Garantías de los datos

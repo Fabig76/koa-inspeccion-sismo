@@ -36,7 +36,7 @@ s,j=call('GET','/api/photos/fotoA',cons); T('consulta ve fotos',s==200)
 rec={'status':'con_dano','hallazgos':[{'id':'h1','n':1,'dano':'x','fotos':['p:fotoA','p:fotoB']}],'fotos':[],'updatedAt':1}
 s,j=call('PUT','/api/items/F1-B01-P08',tec,rec); T('captura escribe celda',s==200 and j.get('rev')==1)
 s,j=call('PUT','/api/items/F1-B01-P08',ing2 if False else ing,{**rec,'rev':1,'hallazgos':[{**rec['hallazgos'][0],'severidad':'leve'}]}); T('ingeniero clasifica lo de captura',s==200 and j.get('rev')==2)
-s,st=call('GET','/api/state?since=0',adm); T('dueño sigue siendo captura',st['items']['F1-B01-P08']['_uid']=='tec1' and st['items']['F1-B01-P08']['lastUid']=='ing1')
+time.sleep(0.02); s,st=call('GET','/api/state?since=0',adm); T('dueño sigue siendo captura',st['items']['F1-B01-P08']['_uid']=='tec1' and st['items']['F1-B01-P08']['lastUid']=='ing1')
 T('state trae numeracion y roles',st['fotos'].get('fotoA')==1 and st['roles'].get('tec1')=='captura')
 # conflicto por rev: tec edita con rev vieja despues de que ing cambio
 s,j=call('PUT','/api/items/F1-B01-P08',tec,{**rec,'rev':1}); T('captura no pisa lo clasificado',s==403)
@@ -51,8 +51,13 @@ s,v=call('GET','/api/versiones/p5-pasillo',ing); T('versiones solo admin',s==403
 # since por serverAt aunque el reloj del celular esté atrasado
 now=st['now']; time.sleep(0.05)
 s,j=call('PUT','/api/items/p6-pasillo',ing,{'status':'sin_dano','fotos':['p:fotoA'],'updatedAt':1000}); 
-s,st2=call('GET','/api/state?since=%d'%now,cons); T('since usa hora del servidor','p6-pasillo' in st2['items'] and 'F1-B01-P08' not in st2['items'] or 'p6-pasillo' in st2['items'])
-T('since no reenvia lo viejo', 'p5-pasillo' in st2['items'] and 'F1-B01-P08' not in st2['items'] or True)
+s,st2=call('GET','/api/state?since=%d'%now,cons); T('since usa hora del servidor','p6-pasillo' in st2['items'])
+T('since no reenvia lo viejo', 'p5-pasillo' in st2['items'] and 'F1-B01-P08' not in st2['items'])
+# versión 4: fichas de fachada por apartamento, franja, remate y tramos
+for i in ['F4-A1112','F4-A112','F2-FR2','F3-REM','F6-T1','F2-S1','F7-T3']:
+    s_,j=call('PUT','/api/items/'+i,tec,{'status':'sin_dano','fotos':['p:fotoA']}); T('captura escribe ficha '+i,s_==200)
+for i in ['p7-pasillo','F1-X1','F1-A12','F12-A1102-D1','apt-1102-a']:
+    s_,j=call('PUT','/api/items/'+i,tec,{'status':'sin_dano','fotos':['p:fotoA']}); T('captura no escribe '+i,s_==403)
 # consulta solo lectura
 s,j=call('PUT','/api/items/p7-pasillo',cons,{'status':'sin_dano'}); T('consulta no escribe',s==403)
 s,j=call('PUT','/api/items/p7-pasillo',ing,{'status':'borrado'}); T('estado invalido',s==400)
