@@ -657,33 +657,39 @@ addSec('comunes', 'inst', 'Instalaciones y equipos comunes', null, 'Todo el edif
   ['rci', 'Red contra incendio y señalización', 'Gabinetes, tuberías, detectores, señalización y luces de emergencia.']
 ]);
 // Fachadas exteriores: cuadrícula de celdas por fachada, bajada (franja vertical de un descenso en cuerda) y piso.
-// Las medidas son aproximadas, tomadas de los planos; la administración las ajusta en Administración → Cuadrícula de fachadas.
+// Versión 4: cada cara se dibuja por apartamentos. Aberturas tomadas de los planos de fachada: V ventana, P ventanal con baranda, B balcón volado.
+// Columnas: a = apartamento (n, ancho, aberturas) · s = franja azul (clave, etiqueta, ancho, con ventana). p1 = lo que hay en el piso 1 bajo cada columna.
+const A_ = (n, w, o) => ({ t: 'a', n, w, o }), S_ = (k, l, w, h) => ({ t: 's', k, l, w, h }), O_ = (k, l) => ({ t: 'o', k, l });
 const FACH_DEF = [
-  { id: 'F1', nombre: 'Fachada frontal (eje H)', ejes: 'Ejes 1 a 9', largo: 44, bajadas: 16, notas: [] },
-  { id: 'F2', nombre: 'Fachada lateral derecha (eje 9)', ejes: 'Ejes H a A', largo: 42, bajadas: 15, notas: [] },
-  { id: 'F3', nombre: 'Testero norte (eje A)', ejes: 'Ejes 9 a 7', largo: 11, bajadas: 4, notas: [] },
-  { id: 'F4', nombre: 'Fachada interior del ala 7–9 (hacia la zona común)', ejes: 'Ejes A a F', largo: 31, bajadas: 11, notas: [] },
-  { id: 'F5', nombre: 'Fachada interior del ala 1–7 (hacia la zona común)', ejes: 'Ejes 7 a 1', largo: 33, bajadas: 12, notas: [] },
-  { id: 'F6', nombre: 'Testero occidental (eje 1)', ejes: 'Ejes F a H', largo: 11, bajadas: 4, notas: [] }
+  { id: 'F1', nombre: 'Entrada (eje H)', ejes: 'Ejes 1 a 9', cols: [A_('01', 3, 'VVP'), A_('02', 4, 'VVVB'), S_('FR1', 'Ascensor', 1), A_('04', 4, 'BVVV'), A_('06', 4, 'BVVV')], p1: ['a', 'a', 's', 'a', O_('T1', 'Acceso peatonal, administración y local 1')] },
+  { id: 'F2', nombre: 'Oriental (eje 9)', ejes: 'Ejes H a A', cols: [A_('06', 2, 'V'), A_('07', 4, 'VVP'), S_('FR1', 'Ascensor', 1), A_('09', 4, 'BVVV'), A_('11', 4, 'PVV')], p1: [O_('T1', 'Local 1 (costado)'), 'a', 's', 'a', 'a'], sot: [['S1', 'Acceso vehicular al sótano -1'], ['S2', 'Muro del sótano -1 y ventilaciones']] },
+  { id: 'F3', nombre: 'Testero norte (eje A)', ejes: 'Ejes 9 a 7', cols: [A_('11', 3, ''), S_('FR1', 'Hall', 1, 1), A_('12', 3, '')], p1: ['a', 's', 'a'], sot: [['S1', 'Muro del sótano -1 y portón del sótano -2']] },
+  { id: 'F4', nombre: 'Interior del ala (eje 7), hacia la zona común', ejes: 'Ejes A a G', cols: [S_('FR1', '', 1, 1), A_('12', 3.4, 'VP'), S_('FR2', '', .9, 1), A_('10', 4, 'VVB'), S_('FR3', '', 1.4), A_('08', 2.6, 'PV')], p1: ['s', 'a', 's', 'a', 's', O_('T1', 'Portería y hall')] },
+  { id: 'F5', nombre: 'Interior de la base (eje F), hacia la zona común', ejes: 'Ejes 7 a 1', cols: [A_('08', 1.6, 'V'), S_('FR1', '', .9, 1), A_('05', 4, 'VVB'), S_('FR2', 'Escalera', 1.4), A_('03', 4, 'BVV'), S_('FR3', '', .9, 1), S_('FR4', 'Esc. exterior', 1.6)], p1: [O_('T1', 'Hall de circulación'), 's', 'a', 's', 'a', 's', 's'] },
+  { id: 'F6', nombre: 'Testero occidental (eje 1)', ejes: 'Ejes F a H', cols: [S_('FR1', 'Esc. exterior', 2), A_('01', 4, '')], p1: [O_('T1', 'Terraza occidental'), 'a'] },
+  { id: 'F7', nombre: 'Frente a la vía a Montenegro (local y borde de la terraza)', ejes: 'Frente diagonal', cols: [], tramos: [['T1', 'Borde de la terraza: gimnasio y jacuzzi (jardinera y cerramiento)'], ['T2', 'Borde de la terraza: espejo de agua'], ['T3', 'Muro blanco de contención con rejillas'], ['T4', 'Marquesina amarilla del local comercial 2'], ['T5', 'Vitrinas, puertas y columnas del local'], ['T6', 'Muro y escalera exterior del costado occidental'], ['T7', 'Escaleras, rampa, barandas y andén del local']] }
 ];
-const LEVELS = ['REM', ...Array.from({ length: 11 }, (_, i) => 'P' + String(11 - i).padStart(2, '0'))];
-const lvlName = l => l === 'REM' ? 'Remate' : 'Piso ' + (+l.slice(1));
-const ALTO_PISO = 2.75;
+const PISOS = Array.from({ length: 11 }, (_, i) => 11 - i);
 let FACH = FACH_DEF;
-const cellId = (f, b, l) => `${f}-B${String(b).padStart(2, '0')}-${l}`;
-function buildFachadas(cfg) {
-  FACH = Array.isArray(cfg) && cfg.length ? cfg : FACH_DEF;
+function partsOf(o, dil) { const p = ['Muro']; let v = 0; for (const c of o || '') { if (c === 'V') p.push('Ventana ' + (++v)); else if (c === 'P') p.push('Ventanal con baranda'); else p.push('Puerta-ventana del balcón', 'Balcón · antepecho', 'Balcón · borde inferior'); } if (dil) p.push('Dilatación superior'); return p; }
+function buildFachadas() {
   for (let i = ITEMS.length - 1; i >= 0; i--) if (ITEMS[i].group === 'fachadas') { delete BY_ID[ITEMS[i].id]; ITEMS.splice(i, 1); }
   for (let i = SECTIONS.length - 1; i >= 0; i--) if (SECTIONS[i].group === 'fachadas') SECTIONS.splice(i, 1);
   FACH.forEach(f => {
     const sec = { group: 'fachadas', id: 'f-' + f.id, name: `${f.id} · ${f.nombre}`, floor: null, nivel: f.ejes || '', items: [], fach: f };
-    const w = f.largo / f.bajadas;
-    for (let b = 1; b <= f.bajadas; b++) for (const l of LEVELS) {
-      const floor = l === 'REM' ? 12 : +l.slice(1); const id = cellId(f.id, b, l);
-      const nota = (f.notas || [])[b - 1];
-      const it = { id, group: 'fachadas', sec: sec.id, secName: sec.name, nivel: lvlName(l), name: `${id} · ${lvlName(l)}, bajada ${b}`, desc: `${f.nombre}. Bajada ${b} de ${f.bajadas}, contada de izquierda a derecha mirando la fachada desde afuera (franja de ≈ ${fmt(w)} m de ancho)${nota ? ' · Referencia: ' + nota : ''}.`, floor, cell: true, fach: f.id, baj: b, lvl: l, area: Math.round(w * (l === 'REM' ? 1.2 : ALTO_PISO) * 100) / 100 };
-      sec.items.push(it); ITEMS.push(it); BY_ID[id] = it;
-    }
+    const add = (id, name, desc, extra) => { const it = Object.assign({ id, group: 'fachadas', sec: sec.id, secName: sec.name, nivel: '', name: `${id} · ${name}`, desc, floor: null, cell: true, fach: f.id }, extra); sec.items.push(it); ITEMS.push(it); BY_ID[id] = it; return it; };
+    f.lineas = [];
+    if (f.cols.length) add(`${f.id}-REM`, 'Remate de cubierta', `${f.nombre}. Remate superior de la cara: borde de cubierta, antepecho y canales.`, { nivel: 'Remate', floor: 12 });
+    f.cols.forEach((c, j) => {
+      if (c.t === 's') { add(`${f.id}-${c.k}`, `Franja azul${c.l ? ' (' + c.l.toLowerCase() + ')' : ''}`, `${f.nombre}. Franja azul de arriba abajo${c.h ? ', con una ventana por piso' : ''}. Incluye las dilataciones dobles verticales de sus bordes. En cada daño indique el piso.`, { parts: [...PISOS.map(n => 'Piso ' + n), 'Dilatación vertical'], col: j, kind: 's' }); f.lineas[j] = [`${f.id}-${c.k}`]; return; }
+      const ids = [];
+      PISOS.forEach(fl => { const p1 = fl === 1 ? f.p1[j] : 'a'; if (fl === 1 && p1 !== 'a') return; const ap = fl * 100 + (+c.n); const o = fl === 1 ? c.o.replace('B', 'P') : c.o; const id = `${f.id}-A${ap}`;
+        add(id, `Apto ${ap}, cara ${f.id}`, `${f.nombre}. Cara exterior del apartamento ${ap}${o ? '' : ' (muro ciego, sin ventanas en esta cara)'}. Registre cada daño en la parte donde está: muro, ventana, balcón o dilatación.`, { nivel: 'Piso ' + fl, floor: fl, apto: ap, ops: o, parts: partsOf(o, fl < 11), col: j, kind: 'a' }); ids.push(id); });
+      f.lineas[j] = ids;
+    });
+    (f.p1 || []).forEach((x, j) => { if (x && x.t === 'o') { const id = `${f.id}-${x.k}`; add(id, x.l, `${f.nombre}. Tramo del piso 1 que no es apartamento: ${x.l.toLowerCase()}.`, { nivel: 'Piso 1', floor: 1, col: j, kind: 'o' }); f.lineas[j].push(id); } });
+    (f.sot || []).forEach(z => add(`${f.id}-${z[0]}`, z[1], `${f.nombre}. Tramo bajo el piso 1: ${z[1].toLowerCase()}.`, { nivel: 'Sótano', kind: 'z' }));
+    (f.tramos || []).forEach(z => add(`${f.id}-${z[0]}`, z[1], `${f.nombre}. ${z[1]}.`, { nivel: 'Frente del local', kind: 'z' }));
     SECTIONS.push(sec);
   });
 }
@@ -700,7 +706,7 @@ function hintOf(it) {
     if (k === 'cielo' && f === 9) h.push('daño en cielorraso por ruptura de tubería (≈ 8 m²)');
   }
   if (it.id === 'a803-fachada') h.push('humedades en el apartamento 803');
-  if (it.cell) h.push('en fachada: pañete y pintura desprendidos en la línea de las placas, bajo las ventanas de los pisos altos y en remates y aristas; fisuras en balcones; sellos de ventana afectados');
+  if (it.cell && it.kind !== 'z' && it.kind !== 'o') h.push('en fachada: pañete y pintura desprendidos en la línea de las placas, bajo las ventanas de los pisos altos y en remates y aristas; fisuras en balcones; sellos de ventana afectados');
   return h;
 }
 // Apartamentos: dos muros por apartamento
@@ -722,7 +728,7 @@ addSec('privadas', 'locales', 'Locales comerciales', -1, 'Sótano −1', [
 ]);
 addSec('privadas', 'depositos', 'Depósitos', -2, 'Sótano −2', Array.from({ length: 9 }, (_, i) => [`d${i + 1}`, `Depósito ${i + 1} — Muros hacia circulación común`, 'Muros y puerta del depósito que lindan con la circulación común.']));
 
-buildFachadas((() => { try { return JSON.parse(localStorage.getItem('koa_fach') || 'null'); } catch { return null; } })());
+buildFachadas();
 const GROUPS = {
   comunes: { n: 'Áreas comunes', short: 'Comunes' },
   fachadas: { n: 'Fachadas exteriores (celdas)', short: 'Fachadas' },
@@ -992,7 +998,7 @@ const Sync = {
       let changed = false;
       for (const [id, r] of Object.entries(s.items || {})) { const uid = r._uid || 'srv'; (remote[uid] ||= {})[id] = { ...r, _path: itemPath(uid, id) }; DB.put('cache', id, remote[uid][id]); changed = true; }
       const lk = !!s.config?.locked; if (lk !== !!config.locked || this.loading) changed = true;
-      const fj = JSON.stringify(s.config?.fachadas || null); if (fj !== JSON.stringify(config.fachadas || null)) { try { localStorage.setItem('koa_fach', fj); } catch { } buildFachadas(s.config?.fachadas); changed = true; }
+      
       config = s.config || { locked: false }; if (s.users) Plat.users = s.users;
       if (s.fotos && Object.keys(s.fotos).length) { Object.assign(Plat.fotoN, s.fotos); try { localStorage.setItem('koa_fotoN', JSON.stringify(Plat.fotoN)); } catch { } } if (s.roles) { Plat.roles = s.roles; try { localStorage.setItem('koa_roles', JSON.stringify(s.roles)); } catch { } } if ('respaldo' in s) Plat.respaldo = s.respaldo;
       this.since = s.now || Date.now(); this.loading = false; this.lastErr = '';
@@ -1050,6 +1056,7 @@ function issues(rec) {
   if (st === 'con_dano') {
     const hs = rec.hallazgos || [];
     if (!hs.length) e.push('Registre al menos un daño');
+    if (BY_ID[rec.item]?.parts && hs.some(h => !h.parte)) e.push('Indique en qué parte está cada daño (muro, ventana, balcón, dilatación o piso)');
     hs.forEach((h, i) => {
       const p = `Daño ${i + 1}: `;
       if (!h.elemento) e.push(p + 'seleccione el elemento afectado');
@@ -1474,31 +1481,57 @@ function keyPlan(fid, size = 150, tema = '') {
     <line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#ff9f0a" stroke-width="5" stroke-linecap="round"/>
     <circle cx="${ex}" cy="${ey}" r="5" fill="#0a84ff"/><line x1="${ex}" y1="${ey}" x2="${mx + nx * 6}" y2="${my + ny * 6}" stroke="#0a84ff" stroke-width="2"/>
     <polygon points="${mx + nx * 4},${my + ny * 4} ${mx + nx * 11 + ux * 4},${my + ny * 11 + uy * 4} ${mx + nx * 11 - ux * 4},${my + ny * 11 - uy * 4}" fill="#0a84ff"/>
-    <text x="${a[0] + nx * 3 + ux * 2}" y="${a[1] + ny * 3 + (ny > .5 ? 9 : ny < -.5 ? -3 : 3)}" text-anchor="${nx > .5 ? 'start' : nx < -.5 ? 'end' : 'middle'}" font-size="7.5" font-weight="700" fill="#ff9f0a" dx="${nx * 4}">B01</text>
+    <text x="${a[0] + nx * 3 + ux * 2}" y="${a[1] + ny * 3 + (ny > .5 ? 9 : ny < -.5 ? -3 : 3)}" text-anchor="${nx > .5 ? 'start' : nx < -.5 ? 'end' : 'middle'}" font-size="7.5" font-weight="700" fill="#ff9f0a" dx="${nx * 4}">inicio</text>
     <text x="6" y="12" font-size="8" fill="${col.m}">N ↑</text>
     <text x="96" y="186" text-anchor="middle" font-size="8.5" fill="${col.t}"><tspan fill="#0a84ff">●</tspan> desde aquí se mira · <tspan fill="#ff9f0a" font-weight="700">${fid}</tspan></text>
   </svg>`;
 }
-function gridHTML(f, live) {
-  const cols = Array.from({ length: f.bajadas }, (_, i) => i + 1);
-  return `<div class="gridwrap"><table class="gridf"><tr><th></th>${cols.map(b => `<th>${live && !Plat.viewer ? `<button class="bajbtn" data-desc="${f.id}|${b}" title="Iniciar el descenso por la bajada ${b}${(f.notas || [])[b - 1] ? ' · ' + esc(f.notas[b - 1]) : ''}">B${pad2(b)}<span>▼</span></button>` : 'B' + pad2(b)}</th>`).join('')}</tr>
-  ${LEVELS.map(l => `<tr><th>${l === 'REM' ? 'Rem.' : 'P' + (+l.slice(1))}</th>${cols.map(b => { const id = cellId(f.id, b, l), st = itemState(id); const n = recs[id]?.status === 'con_dano' ? (recs[id].hallazgos || []).length : 0; const cls = st === 'pendiente' ? 'pend' : st === 'incompleto' ? 'inc' : ''; return `<td><button class="gc ${cls}" style="${cls ? '' : `background:${stateColor(id)}`}" data-item="${id}" title="${id} · ${stateLabel(id)}">${n || (st === 'sin_dano' ? '✓' : '')}</button></td>`; }).join('')}</tr>`).join('')}</table></div>`;
+let fachSel = 'F1';
+function elevHTML(f, live) {
+  if (!f.cols.length) return `<div class="pend-list" style="margin-top:10px">${SECTIONS.find(s => s.id === 'f-' + f.id).items.map(it => `<button data-item="${it.id}" style="text-align:left"><span class="dot" style="background:${stateColor(it.id)}"></span>${esc(it.name)}<small>${esc(stateLabel(it.id))}</small></button>`).join('')}</div>`;
+  const tot = f.cols.reduce((t, c) => t + c.w, 0), U = 560 / tot, H = 32, X0 = 60, Y0 = live ? 44 : 30, sot = (f.sot || []).length;
+  const fillOf = id => itemState(id) === 'pendiente' ? '#ECEAE4' : stateColor(id);
+  const nOf = id => recs[id]?.status === 'con_dano' ? (recs[id].hallazgos || []).length : 0;
+  let o = '', x = X0;
+  const ab = (ops, x, y, w) => { let r = ''; const n = ops.length, x0 = x + Math.min(34, w * .35), sw = (x + w - 4 - x0) / (n || 1); for (let i = 0; i < n; i++) { const cx = x0 + sw * i + sw / 2, t = ops[i];
+    if (t === 'V') r += `<rect x="${cx - 6}" y="${y + 10}" width="12" height="15" fill="#6E7F93" stroke="#F4F4F2" stroke-width="1.5"/>`;
+    else if (t === 'P') r += `<rect x="${cx - 7}" y="${y + 6}" width="14" height="21" fill="#6E7F93" stroke="#F4F4F2" stroke-width="1.5"/><line x1="${cx - 7}" y1="${y + 20}" x2="${cx + 7}" y2="${y + 20}" stroke="#F4F4F2" stroke-width="1.5"/>`;
+    else r += `<rect x="${cx - 9}" y="${y + 5}" width="18" height="12" fill="#6E7F93" stroke="#F4F4F2" stroke-width="1.5"/><rect x="${cx - 12}" y="${y + 17}" width="24" height="10" fill="#E8B24F" stroke="#B98A2E" stroke-width=".5"/>`; } return `<g pointer-events="none">${r}</g>`; };
+  const otro = (p1, x, y, w) => { const id = `${f.id}-${p1.k}`; o += `<rect data-item="${id}" x="${x}" y="${y}" width="${w}" height="${H}" fill="#E8B24F" stroke="${itemState(id) === 'pendiente' ? '#B98A2E' : stateColor(id)}" stroke-width="${itemState(id) === 'pendiente' ? .5 : 3}" style="cursor:pointer"><title>${id} · ${esc(p1.l)} · ${stateLabel(id)}</title></rect>${(() => { let l = w < 110 ? p1.l.split(/[ ,]/)[0] : p1.l, t = [l]; if (l.length * 5.2 > w - 6) { let k = l.lastIndexOf(' ', Math.ceil(l.length / 2) + 3); t = [l.slice(0, k), l.slice(k + 1)]; } return t.map((q, i) => `<text pointer-events="none" x="${x + w / 2}" y="${y + (t.length > 1 ? 14 + i * 11 : 20)}" text-anchor="middle" font-size="${t.length > 1 ? 9 : 10}" fill="#412402">${esc(q)}</text>`).join(''); })()}`; };
+  const rem = `${f.id}-REM`;
+  o += `<rect data-item="${rem}" x="${X0}" y="${Y0 - 12}" width="560" height="10" fill="${fillOf(rem)}" stroke="#888780" stroke-width=".5" style="cursor:pointer"><title>${rem} · Remate · ${stateLabel(rem)}</title></rect><text x="${X0 - 6}" y="${Y0 - 3}" text-anchor="end" font-size="10" fill="currentColor">Rem.</text>`;
+  PISOS.forEach((fl, r) => { o += `<text x="${X0 - 6}" y="${Y0 + r * H + H / 2 + 4}" text-anchor="end" font-size="11" fill="currentColor">P${fl}</text>`; });
+  f.cols.forEach((c, j) => { const w = c.w * U;
+    if (live && !Plat.viewer) o += `<g data-desc="${f.id}|${j}" style="cursor:pointer"><title>Iniciar el descenso por esta línea</title><rect x="${x + w / 2 - 15}" y="2" width="30" height="20" rx="5" fill="#0a84ff" opacity=".16"/><text x="${x + w / 2}" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#0a84ff">${c.t === 'a' ? c.n : 'Fr'} ▼</text></g>`;
+    if (c.t === 's') { const id = `${f.id}-${c.k}`, st = itemState(id), n = nOf(id), hh = H * (f.p1[j] === 's' ? 11 : 10);
+      o += `<rect data-item="${id}" x="${x}" y="${Y0}" width="${w}" height="${hh}" fill="#2B4F86" stroke="${st === 'pendiente' ? 'none' : stateColor(id)}" stroke-width="${st === 'pendiente' ? 0 : 3}" style="cursor:pointer"><title>${id} · Franja azul · ${stateLabel(id)}</title></rect>`;
+      if (c.h) PISOS.slice(0, hh / H).forEach((fl, r) => { o += `<rect pointer-events="none" x="${x + w / 2 - 5}" y="${Y0 + r * H + 10}" width="10" height="14" fill="#6E7F93" stroke="#F4F4F2" stroke-width="1.5"/>`; });
+      if (n || st === 'sin_dano') o += `<circle pointer-events="none" cx="${x + w / 2}" cy="${Y0 + 12}" r="8" fill="${stateColor(id)}" stroke="#fff"/><text pointer-events="none" x="${x + w / 2}" y="${Y0 + 16}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">${n || '✓'}</text>`;
+      o += `<line pointer-events="none" x1="${x + 2}" y1="${Y0}" x2="${x + 2}" y2="${Y0 + hh}" stroke="#1B3357" stroke-width="1"/><line pointer-events="none" x1="${x + w - 2}" y1="${Y0}" x2="${x + w - 2}" y2="${Y0 + hh}" stroke="#1B3357" stroke-width="1"/>`;
+      if (typeof f.p1[j] === 'object') otro(f.p1[j], x, Y0 + 10 * H, w);
+    } else PISOS.forEach((fl, r) => { const y = Y0 + r * H, p1 = fl === 1 ? f.p1[j] : 'a';
+      if (p1 !== 'a') { otro(p1, x, y, w); return; }
+      const ap = fl * 100 + (+c.n), id = `${f.id}-A${ap}`, n = nOf(id), st = itemState(id);
+      o += `<rect data-item="${id}" x="${x}" y="${y}" width="${w}" height="${H}" fill="${fillOf(id)}" stroke="#888780" stroke-width=".5" style="cursor:pointer"><title>${id} · ${stateLabel(id)}</title></rect><text pointer-events="none" x="${x + 4}" y="${y + 12}" font-size="10.5" font-weight="700" fill="${st === 'pendiente' ? '#2C2C2A' : '#fff'}">${ap}</text>${n || st === 'sin_dano' ? `<text pointer-events="none" x="${x + 4}" y="${y + 25}" font-size="10" font-weight="700" fill="#fff">${n ? n + (w < 100 ? ' d.' : n > 1 ? ' daños' : ' daño') : '✓'}</text>` : ''}${ab(fl === 1 ? c.o.replace('B', 'P') : c.o, x, y, w)}`;
+      if (fl > 1) o += `<g pointer-events="none"><line x1="${x + 1}" y1="${y + H - 1.5}" x2="${x + w - 1}" y2="${y + H - 1.5}" stroke="#55534E" stroke-width=".9"/><line x1="${x + 1}" y1="${y + H + 1.5}" x2="${x + w - 1}" y2="${y + H + 1.5}" stroke="#55534E" stroke-width=".9"/></g>`; });
+    x += w; });
+  (f.sot || []).forEach((z, k) => { const id = `${f.id}-${z[0]}`, w = 560 / sot, y = Y0 + 11 * H + 6; o += `<rect data-item="${id}" x="${X0 + k * w}" y="${y}" width="${w}" height="26" fill="#B4B2A9" stroke="${itemState(id) === 'pendiente' ? '#444441' : stateColor(id)}" stroke-width="${itemState(id) === 'pendiente' ? .5 : 3}" style="cursor:pointer"><title>${id} · ${stateLabel(id)}</title></rect><text pointer-events="none" x="${X0 + k * w + w / 2}" y="${y + 17}" text-anchor="middle" font-size="10.5" fill="#2C2C2A">${esc(z[1])}</text>`; });
+  return `<div class="gridwrap"><svg class="elev" viewBox="0 0 630 ${Y0 + 11 * H + (sot ? 40 : 8)}" style="width:100%;min-width:560px;max-width:980px;display:block">${o}</svg></div>`;
 }
 function vFachadas() {
-  head('Fachadas exteriores', 'Levantamiento desde el exterior por bajadas (descensos en cuerda). Cada celda —fachada, bajada y piso— tiene un código único.');
+  head('Fachadas exteriores', 'Cada cara se inspecciona por apartamentos: muro, ventanas, balcón y dilataciones de cada uno, además de las franjas azules y el frente del local.');
   const porClas = Plat.captura ? [] : ITEMS.filter(it => it.cell && itemState(it.id) === 'por_clasificar');
-  const cards = SECTIONS.filter(s => s.group === 'fachadas').map(s => {
-    const f = s.fach, st = stats(s.items);
-    return `<div class="fac glass" id="sec-${s.id}" style="margin-bottom:16px"><div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div style="flex:none">${keyPlan(f.id, 150)}</div><div style="flex:1;min-width:240px"><h3>${esc(s.name)}</h3><div class="muted">${esc(f.ejes || '')} · ≈ ${fmt(f.largo)} m · ${f.bajadas} bajadas · ${st.done}/${st.total} celdas completas${st.clas ? ` · <b>${st.clas} por clasificar</b>` : ''}</div>${keyPlan(f.id) ? '<div class="muted" style="font-size:12px;margin-top:6px">En el plano: la línea naranja es esta fachada, el punto azul es desde dónde se mira y <b>B01</b> marca dónde empieza la numeración de las bajadas (de izquierda a derecha).</div>' : ''}</div></div>${gridHTML(f, true)}</div>`;
-  }).join('');
-  $('#view').innerHTML = `<div class="card glass" style="margin-bottom:16px;font-size:13.5px;line-height:1.5"><b>Cómo se levanta la fachada.</b> <span class="muted">Las bajadas se cuentan de izquierda a derecha mirando la fachada desde afuera. Toque <b>B01 ▼</b> para iniciar el descenso por esa bajada: el técnico registra cada piso con fotos, tipo de daño, medidas y nota de voz, y marca con tiza el código del daño en el muro. Después el ingeniero clasifica cada daño (severidad, atribución, reparación y cantidad). Toque una celda para abrirla.</span>
-    <div class="legend"><span><i style="background:rgba(142,142,147,.4)"></i>Pendiente</span><span><i style="background:#34c759"></i>Sin daño</span><span><i style="background:#30b0c7"></i>Capturado · por clasificar</span><span><i style="background:#ffb340"></i>Incompleto</span><span><i style="background:${SEV.leve.c}"></i>Leve</span><span><i style="background:${SEV.moderado.c}"></i>Moderado</span><span><i style="background:${SEV.severo.c}"></i>Severo</span><span><i style="background:${SEV.critico.c}"></i>Crítico</span><span><i style="background:${STATUS.no_acceso.c}"></i>Sin acceso</span></div></div>
-  ${porClas.length ? `<div class="card glass" style="margin-bottom:16px"><h3 style="margin-top:0">Por clasificar (${porClas.length})</h3><p class="muted" style="font-size:12.5px;margin-top:-4px">Celdas levantadas en fachada que esperan la clasificación del ingeniero.</p><div class="pend-list">${porClas.slice(0, 300).map(it => `<button data-item="${it.id}"><span class="dot" style="background:#30b0c7"></span>${esc(it.id)}<small>${(recs[it.id].hallazgos || []).length} daño(s) · ${esc(nameOf(recs[it.id]._uid))}</small></button>`).join('')}</div></div>` : ''}
-  ${cards}`;
+  const f = FACH.find(x => x.id === fachSel) || FACH[0], s = SECTIONS.find(x => x.id === 'f-' + f.id), st = stats(s.items);
+  $('#view').innerHTML = `<div class="card glass" style="margin-bottom:16px;font-size:13.5px;line-height:1.5"><b>Cómo se levanta la fachada.</b> <span class="muted">Elija la cara y toque un apartamento para abrir su ficha; cada daño se registra en la parte donde está (muro, ventana, balcón o dilatación). Los botones azules de arriba (<b>02 ▼</b>) inician el descenso del técnico por esa línea de apartamentos. Las franjas azules son una sola ficha de arriba abajo: en cada daño se indica el piso. Las líneas dobles son las dilataciones de cada placa.</span>
+    <div class="legend"><span><i style="background:#ECEAE4;border:1px solid #888"></i>Pendiente</span><span><i style="background:#34c759"></i>Sin daño</span><span><i style="background:#30b0c7"></i>Levantado · por clasificar</span><span><i style="background:#ffb340"></i>Incompleto</span><span><i style="background:${SEV.leve.c}"></i>Leve</span><span><i style="background:${SEV.moderado.c}"></i>Moderado</span><span><i style="background:${SEV.severo.c}"></i>Severo</span><span><i style="background:${SEV.critico.c}"></i>Crítico</span><span><i style="background:${STATUS.no_acceso.c}"></i>Sin acceso</span></div></div>
+  ${porClas.length ? `<div class="card glass" style="margin-bottom:16px"><h3 style="margin-top:0">Por clasificar (${porClas.length})</h3><p class="muted" style="font-size:12.5px;margin-top:-4px">Fichas levantadas en fachada que esperan la clasificación del ingeniero.</p><div class="pend-list">${porClas.slice(0, 300).map(it => `<button data-item="${it.id}"><span class="dot" style="background:#30b0c7"></span>${esc(it.id)}<small>${(recs[it.id].hallazgos || []).length} daño(s) · ${esc(nameOf(recs[it.id]._uid))}</small></button>`).join('')}</div></div>` : ''}
+  <div class="seg" id="fachTabs" style="margin-bottom:12px;flex-wrap:wrap">${FACH.map(x => { const t = stats(SECTIONS.find(q => q.id === 'f-' + x.id).items); return `<button class="${x.id === f.id ? 'on' : ''}" data-fsel="${x.id}">${x.id} · ${t.done}/${t.total}</button>`; }).join('')}</div>
+  <div class="fac glass" id="sec-${s.id}"><div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">${keyPlan(f.id, 150) ? `<div style="flex:none">${keyPlan(f.id, 150)}</div>` : ''}<div style="flex:1;min-width:240px"><h3>${esc(s.name)}</h3><div class="muted">${esc(f.ejes || '')} · ${st.done}/${st.total} fichas completas${st.clas ? ` · <b>${st.clas} por clasificar</b>` : ''}</div><div class="muted" style="font-size:12px;margin-top:6px">${f.cols.length ? 'El dibujo muestra la cara vista desde afuera, de izquierda a derecha. En el plano, la línea naranja es esta cara y el punto azul es desde dónde se mira.' : 'Este frente no tiene apartamentos: se registra por tramos.'}</div></div></div>${elevHTML(f, true)}</div>`;
+  $('#fachTabs').onclick = e => { const b = e.target.closest('[data-fsel]'); if (b) { fachSel = b.dataset.fsel; vFachadas(); } };
 }
 // ---------- Fachadas: modo descenso (captura en cuerda) ----------
 let recState = null;
-function aptoSug(it) { if (!it?.cell || it.floor < 1 || it.floor > 11) return null; for (const l of LEVELS) { const r = recs[cellId(it.fach, it.baj, l)]; if (r?.apto) { const c = it.floor * 100 + (+r.apto % 100); return APTS.includes(c) ? c : null; } } return null; }
+const dLbl = id => { const it = BY_ID[id]; return it.kind === 'a' ? 'Apto ' + it.apto : it.kind === 's' ? 'Franja azul' : it.name.split(' · ')[1]; };
 function setTip(h, k) {
   h.tipico = k; const t = TIP_BY[k];
   if (!t) { if (k === 'otro') { h.elemento = h.elemento || 'Otro'; h.dano = h.dano || 'Otro'; } return; }
@@ -1507,17 +1540,18 @@ function setTip(h, k) {
   if (h.unidad === 'ml' && num(h.longitud) > 0 && !num(h.cantidad)) h.cantidad = h.longitud;
   if (h.unidad === 'm²' && num(h.area) > 0 && !num(h.cantidad)) h.cantidad = h.area;
 }
-function openDescent(fid, b, lvl) {
-  if (!profileGate(() => openDescent(fid, b, lvl))) return;
-  const f = FACH.find(x => x.id === fid); if (!f || b < 1 || b > f.bajadas) return;
-  let i = lvl ? LEVELS.indexOf(lvl) : LEVELS.findIndex(l => itemState(cellId(fid, b, l)) === 'pendiente');
+function openDescent(fid, col, startId) {
+  if (!profileGate(() => openDescent(fid, col, startId))) return;
+  const f = FACH.find(x => x.id === fid); const ids = startId && !f?.lineas?.[col] ? [startId] : f?.lineas?.[col]; if (!f || !ids || !ids.length) return;
+  let i = startId ? ids.indexOf(startId) : ids.findIndex(id => itemState(id) === 'pendiente');
   if (i < 0) i = 0;
-  const back = openSheet(`Descenso · ${esc(fid)} · bajada ${b}`, esc(f.nombre), `<div id="descBody"></div>`, `<button class="btn big" id="dUp">▲</button><span class="muted" id="saveState" style="font-size:12px;flex:1;text-align:center"></span><button class="btn primary big" id="dDown">Bajar ▼</button>`);
+  const c = f.cols[col];
+  const back = openSheet(`Descenso · ${esc(fid)} · ${c ? (c.t === 'a' ? 'línea ' + c.n : 'franja azul') : 'tramo'}`, esc(f.nombre), `<div id="descBody"></div>`, `<button class="btn big" id="dUp">▲</button><span class="muted" id="saveState" style="font-size:12px;flex:1;text-align:center"></span><button class="btn primary big" id="dDown">Bajar ▼</button>`);
   $('.sheet').classList.add('descent');
-  desc = { fid, b, i, f }; loadDesc();
+  desc = { fid, col, ids, i, f }; loadDesc();
   back.addEventListener('click', descClick); back.addEventListener('change', descChange); back.addEventListener('input', descInput);
 }
-function loadDesc() { desc.id = cellId(desc.fid, desc.b, LEVELS[desc.i]); desc.draft = clone(recs[desc.id] || blankRec()); renderDesc(); const sb = $('.sheet-b'); if (sb) sb.scrollTop = 0; }
+function loadDesc() { desc.id = desc.ids[desc.i]; desc.draft = clone(recs[desc.id] || blankRec()); renderDesc(); const sb = $('.sheet-b'); if (sb) sb.scrollTop = 0; }
 async function saveDesc(accion) {
   const d = desc; if (!d) return false;
   clearTimeout(descT); d.draft.capturado = d.draft.capturado || { uid: Plat.uid, at: Date.now() };
@@ -1527,12 +1561,12 @@ async function saveDesc(accion) {
 }
 function renderDescDots() {
   const el = $('#dDots'); if (!el || !desc) return;
-  el.innerHTML = LEVELS.map((l, k) => { const id = cellId(desc.fid, desc.b, l), st = itemState(id); return `<button class="${st === 'pendiente' ? 'pend' : ''} ${k === desc.i ? 'cur' : ''}" style="${st === 'pendiente' ? '' : `background:${stateColor(id)}`}" data-dgo="${k}" title="${lvlName(l)} · ${stateLabel(id)}">${l === 'REM' ? 'R' : +l.slice(1)}</button>`; }).join('');
+  el.innerHTML = desc.ids.length < 2 ? '' : desc.ids.map((id, k) => { const st = itemState(id); return `<button class="${st === 'pendiente' ? 'pend' : ''} ${k === desc.i ? 'cur' : ''}" style="${st === 'pendiente' ? '' : `background:${stateColor(id)}`}" data-dgo="${k}" title="${esc(dLbl(id))} · ${stateLabel(id)}">${BY_ID[id].floor || ''}</button>`; }).join('');
 }
 function dHz(x, k, it, ro) {
   const fot = x.fotos || [];
   return `<div class="blk hz" style="--c:#ff3b30"><div class="hz-h"><b style="font-size:17px">${esc(dCode(it, x, k))}</b><span class="muted" style="font-size:12px;flex:1">Marque este código con tiza junto al daño</span>${ro ? '' : `<button class="btn small danger" data-ddel="${k}" type="button">Quitar</button>`}</div>
-    <div class="chips">${TIPICOS.filter(t => t.f).map(t => `<button type="button" class="${x.tipico === t.k ? 'on' : ''}" data-dtip="${t.k}" data-h="${k}">${esc(t.n)}</button>`).join('')}<button type="button" class="${x.tipico === 'otro' ? 'on' : ''}" data-dtip="otro" data-h="${k}">Otro</button></div>
+    ${it.parts ? `<label style="font-size:12px;font-weight:600;display:block;margin:8px 0 0">¿En qué parte está el daño?</label><div class="chips">${it.parts.map(p => `<button type="button" class="${x.parte === p ? 'on' : ''}" data-dparte="${esc(p)}" data-h="${k}">${esc(p)}</button>`).join('')}</div><label style="font-size:12px;font-weight:600;display:block">Tipo de daño</label>` : ''}<div class="chips">${TIPICOS.filter(t => t.f).map(t => `<button type="button" class="${x.tipico === t.k ? 'on' : ''}" data-dtip="${t.k}" data-h="${k}">${esc(t.n)}</button>`).join('')}<button type="button" class="${x.tipico === 'otro' ? 'on' : ''}" data-dtip="otro" data-h="${k}">Otro</button></div>
     <div class="dfotos">${fot.map(ref => `<div class="ph"><span class="num">${x.escala === ref ? 'Detalle' : 'General'}</span><img data-ph="${ref}" alt="Foto"></div>`).join('')}
       ${fot.length < 4 && !ro ? `<label class="addph">${IC.cam}<span>Foto general</span><input type="file" accept="image/*" capture="environment" data-dph="g${k}"></label><label class="addph">${IC.cam}<span>Detalle con regla</span><input type="file" accept="image/*" capture="environment" data-dph="e${k}"></label>` : ''}</div>
     <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div><label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Posición en la celda</label><div class="pos9">${POS9.map(p => `<button type="button" class="${x.pos === p ? 'on' : ''}" data-dpos="${esc(p)}" data-h="${k}" title="${esc(p)}" aria-label="${esc(p)}"></button>`).join('')}</div></div>
@@ -1542,10 +1576,10 @@ function dHz(x, k, it, ro) {
 }
 function renderDesc() {
   if (!desc || !$('#descBody')) return;
-  const it = BY_ID[desc.id], d = desc.draft, lvl = LEVELS[desc.i];
+  const it = BY_ID[desc.id], d = desc.draft;
   const ro = readOnly() || !canEditRec(d);
-  const nota = (desc.f.notas || [])[desc.b - 1]; const sug = !d.apto && aptoSug(it);
-  let h = `<div class="dhead">${keyPlan(desc.fid, 120)}<div class="dcode">${esc(desc.id)}</div><div class="dsub">${lvlName(lvl)} · bajada ${desc.b} de ${desc.f.bajadas}${nota ? ' · ' + esc(nota) : ''}</div><div class="ddots" id="dDots"></div></div>`;
+  
+  let h = `<div class="dhead">${keyPlan(desc.fid, 120)}<div class="dcode">${esc(desc.id)}</div><div class="dsub">${esc(dLbl(desc.id))}${it.nivel ? ' · ' + esc(it.nivel) : ''}${desc.ids.length > 1 ? ` · ${desc.i + 1} de ${desc.ids.length}` : ''}</div>${it.kind === 'a' ? `<svg viewBox="0 0 200 40" style="width:100%;max-width:340px;margin:8px auto 0;display:block"><rect x="1" y="4" width="198" height="32" fill="#ECEAE4" stroke="#888780" stroke-width=".5"/>${[...it.ops].map((t, q) => { const cx = 40 + (150 / it.ops.length) * (q + .5); return t === 'V' ? `<rect x="${cx - 7}" y="12" width="14" height="16" fill="#6E7F93" stroke="#F4F4F2" stroke-width="1.5"/>` : t === 'P' ? `<rect x="${cx - 8}" y="8" width="16" height="24" fill="#6E7F93" stroke="#F4F4F2" stroke-width="1.5"/>` : `<rect x="${cx - 11}" y="8" width="22" height="13" fill="#6E7F93" stroke="#F4F4F2" stroke-width="1.5"/><rect x="${cx - 14}" y="21" width="28" height="11" fill="#E8B24F" stroke="#B98A2E" stroke-width=".5"/>`; }).join('')}<line x1="1" y1="2" x2="199" y2="2" stroke="#55534E"/><line x1="1" y1="5" x2="199" y2="5" stroke="#55534E"/></svg>` : ''}<div class="ddots" id="dDots"></div></div>`;
   if (ro) h += `<div class="banner lock">${Plat.viewer ? 'Acceso de consulta: solo lectura.' : config.locked ? 'Inspección cerrada: solo lectura.' : 'Esta celda ya fue revisada por el ingeniero o la registró otro usuario: solo lectura.'}</div>`;
   if (!d.status) h += ro ? '<div class="blk muted" style="text-align:center">Celda sin revisar.</div>' : `<div class="dbig">
       <label class="bigbtn ok">${IC.cam}<span>Sin daño<small>Tome la foto de la celda</small></span><input type="file" accept="image/*" capture="environment" data-dph="sin"></label>
@@ -1554,9 +1588,8 @@ function renderDesc() {
   else if (d.status === 'sin_dano') h += `<div class="okbox">✓ Celda sin daño</div><div class="dfotos">${(d.fotos || []).map(ref => `<div class="ph"><img data-ph="${ref}" alt="Foto"></div>`).join('')}${(d.fotos || []).length < 2 && !ro ? `<label class="addph">${IC.cam}<span>Otra foto</span><input type="file" accept="image/*" capture="environment" data-dph="sin"></label>` : ''}</div>${ro ? '' : '<button class="btn" type="button" data-dact="dano">Corregir: sí hay daño</button>'}`;
   else if (d.status === 'con_dano') h += (d.hallazgos || []).map((x, k) => dHz(x, k, it, ro)).join('') + (ro ? '' : `<button class="bigbtn" type="button" data-dact="dano" style="min-height:56px;font-size:16px"><span>＋ Otro daño en esta celda</span></button>`);
   else h += `<div class="blk"><b>${STATUS[d.status]?.n || ''}</b><div class="muted" style="font-size:13px;margin-top:4px">${(d.intentos || []).map(x => `${esc(fdt(x.at))}: ${esc(x.nota)}`).join('<br>') || esc(d.nota || '')}</div>${ro ? '' : '<button class="btn" type="button" data-dact="reset" style="margin-top:10px">Volver a revisar esta celda</button>'}</div>`;
-  if (lvl !== 'REM') h += `<div class="blk" style="margin-top:12px"><div class="f"><label>Apartamento detrás de esta celda (opcional)</label><select data-dapto ${ro ? 'disabled' : ''}><option value="">No sé / no aplica</option>${APTS.filter(a => aptFloor(a) === it.floor).map(a => `<option ${+d.apto === a ? 'selected' : ''}>${a}</option>`).join('')}</select>${sug && !ro ? `<button class="btn small" type="button" data-dact="sug" data-v="${sug}" style="margin-top:6px">Confirmar apto ${sug} (según el piso de arriba)</button>` : ''}</div></div>`;
   $('#descBody').innerHTML = h; renderDescDots(); hydratePhotos($('#descBody'));
-  $('#dDown').textContent = desc.i < LEVELS.length - 1 ? `Bajar a ${lvlName(LEVELS[desc.i + 1])} ▼` : 'Terminar bajada ✓';
+  $('#dDown').textContent = desc.i < desc.ids.length - 1 ? `Bajar a ${dLbl(desc.ids[desc.i + 1])} ▼` : 'Terminar ✓';
   $('#dUp').disabled = desc.i === 0;
 }
 let descT = null;
@@ -1568,7 +1601,7 @@ async function descMove(to) {
     if (d.status === 'con_dano' && !capOK(d) && !await ask('Falta información', 'Algún daño de esta celda no tiene tipo o no tiene foto. ¿Continuar de todos modos?', { ok: 'Continuar' })) return;
   }
   if (!desc) return;
-  if (to >= LEVELS.length) { const pend = LEVELS.filter(l => itemState(cellId(desc.fid, desc.b, l)) === 'pendiente').length; closeSheet(); toast(pend ? `Bajada terminada · quedan ${pend} celdas pendientes` : 'Bajada terminada y completa'); return; }
+  if (to >= desc.ids.length) { const pend = desc.ids.filter(id => itemState(id) === 'pendiente').length; closeSheet(); toast(pend ? `Línea terminada · quedan ${pend} fichas pendientes` : 'Línea terminada y completa'); return; }
   if (to < 0) return; desc.i = to; loadDesc();
 }
 async function descClick(e) {
@@ -1589,6 +1622,7 @@ async function descClick(e) {
   if (a === 'reset') { hist(d, 'celda reabierta', { removed: { status: d.status, intentos: d.intentos } }); d.status = ''; d.definitivo = false; await saveDesc(); renderDesc(); return; }
   if (a === 'sug') { d.apto = +t.dataset.v; await saveDesc('apartamento asociado'); renderDesc(); return; }
   if (t.dataset.ddel != null) { if (!await ask('Quitar daño', 'El daño deja de contar, pero queda guardado en el historial. ¿Quitar?', { ok: 'Quitar', danger: true }) || !desc) return; const [x] = d.hallazgos.splice(+t.dataset.ddel, 1); hist(d, 'daño eliminado', { removed: x }); if (!d.hallazgos.length) d.status = ''; await saveDesc(); renderDesc(); return; }
+  if (t.dataset.dparte) { const x = d.hallazgos[+t.dataset.h]; x.parte = t.dataset.dparte; await saveDesc(); renderDesc(); return; }
   if (t.dataset.dtip) { setTip(d.hallazgos[+t.dataset.h], t.dataset.dtip); await saveDesc(); renderDesc(); return; }
   if (t.dataset.dpos) { const x = d.hallazgos[+t.dataset.h]; x.pos = x.pos === t.dataset.dpos ? '' : t.dataset.dpos; await saveDesc(); renderDesc(); return; }
   if (t.dataset.drec != null) return toggleRec(+t.dataset.drec);
@@ -1601,7 +1635,7 @@ async function descChange(e) {
   const file = (t.files || [])[0]; if (!file) return;
   const cur = desc, it = BY_ID[cur.id]; toast('Procesando foto…');
   try {
-    if (key === 'sin') { const ref = await storePhoto(file, `KOA · ${cur.id} · sin daño`); if (d.status !== 'sin_dano') { d.status = 'sin_dano'; d.hallazgos = []; d.fotos = []; } (d.fotos ||= []).push(ref); await saveRec(cur.id, d, 'celda sin daño'); if (desc !== cur) return; if (d.fotos.length === 1 && cur.i < LEVELS.length - 1) { toast(`${cur.id} sin daño · guardada`); cur.i++; loadDesc(); } else renderDesc(); return; }
+    if (key === 'sin') { const ref = await storePhoto(file, `KOA · ${cur.id} · sin daño`); if (d.status !== 'sin_dano') { d.status = 'sin_dano'; d.hallazgos = []; d.fotos = []; } (d.fotos ||= []).push(ref); await saveRec(cur.id, d, 'celda sin daño'); if (desc !== cur) return; if (d.fotos.length === 1 && cur.i < cur.ids.length - 1) { toast(`${cur.id} sin daño · guardada`); cur.i++; loadDesc(); } else renderDesc(); return; }
     const k = +key.slice(1), x = d.hallazgos[k]; if (!x) return;
     const ref = await storePhoto(file, `KOA · ${dCode(it, x, k)}${key[0] === 'e' ? ' · detalle' : ''}`);
     (x.fotos ||= []).push(ref); if (key[0] === 'e') x.escala = ref;
@@ -1727,7 +1761,7 @@ function nextPending(fromId) {
 function openItem(id) {
   const it = BY_ID[id]; if (!it) return;
   if (it.group === 'aptos') return openApt(it.apt, it.wall);
-  if (it.cell && Plat.captura) return openDescent(it.fach, it.baj, it.lvl);
+  if (it.cell && Plat.captura) return openDescent(it.fach, it.col, it.id);
   if (!profileGate(() => openItem(id))) return;
   openSheet(esc(it.name), `${esc(it.secName)}${it.nivel ? ' · ' + esc(it.nivel) : ''}`, `<div id="edBody"></div>`, footHTML());
   ed = { id, draft: clone(recs[id] || blankRec()) };
@@ -1768,7 +1802,7 @@ function renderEditor() {
   const st = d.status;
   const statusSeg = `<div class="status-seg">${Object.entries(STATUS).map(([k, S]) => `<button class="${st === k ? 'on' : ''}" style="--c:${S.c}" data-status="${k}"><b><span class="dot" style="background:${S.c};width:10px;height:10px"></span>${S.n}</b><small>${S.d}</small></button>`).join('')}</div>`;
   const hints = hintOf(it);
-  let body = `<p class="desc"><b>${esc(it.name)}.</b> ${esc(it.desc)}</p>${hints.length ? `<div class="banner info" style="font-size:12.5px"><b>Puntos a verificar</b> (informe de diagnóstico anterior FH-KOA-01): ${hints.map(esc).join('; ')}.</div>` : ''}${it.cell && !Plat.viewer ? `<button class="btn small" type="button" data-desc="${it.fach}|${it.baj}|${it.lvl}" style="margin-bottom:10px">Abrir esta celda en modo descenso</button>` : ''}${(d.perdidas || []).length && !d.perdidasOk ? `<div class="banner lock">Se perdió ${d.perdidas.length} foto(s) o nota(s) de voz antes de llegar al servidor. Vuelva a tomarlas y luego confirme. <button class="btn small" type="button" id="perdOk">Ya las repuse</button></div>` : ''}${statusSeg}`;
+  let body = `<p class="desc"><b>${esc(it.name)}.</b> ${esc(it.desc)}</p>${hints.length ? `<div class="banner info" style="font-size:12.5px"><b>Puntos a verificar</b> (informe de diagnóstico anterior FH-KOA-01): ${hints.map(esc).join('; ')}.</div>` : ''}${it.cell && !Plat.viewer ? `<button class="btn small" type="button" data-desc="${it.fach}|${it.col}|${it.id}" style="margin-bottom:10px">Abrir esta celda en modo descenso</button>` : ''}${(d.perdidas || []).length && !d.perdidasOk ? `<div class="banner lock">Se perdió ${d.perdidas.length} foto(s) o nota(s) de voz antes de llegar al servidor. Vuelva a tomarlas y luego confirme. <button class="btn small" type="button" id="perdOk">Ya las repuse</button></div>` : ''}${statusSeg}`;
   if (!st) body += `<div class="blk" style="text-align:center;color:var(--muted)">Seleccione el resultado de la inspección de este elemento.</div>`;
   if (st === 'sin_dano') body += `<div class="blk"><h4>Foto de evidencia <span class="req">Obligatoria</span></h4><p class="muted" style="margin:0 0 10px;font-size:12.5px">Foto general que demuestre que el elemento fue inspeccionado y no presenta daño (1 a 2 fotos).</p>${photoBlock(d.fotos, 'gen', 2)}</div>`;
   if (st === 'no_acceso') {
@@ -1790,7 +1824,7 @@ function renderEditor() {
   }
   body += `<div id="issuesBox"></div>`;
   if (Plat.isOwner && (d.historial || []).length) body += `<details class="blk" style="font-size:12.5px"><summary style="cursor:pointer;font-weight:600">Historial del registro (${d.historial.length})</summary>${[...d.historial].reverse().map(h => `<div style="padding:6px 0;border-bottom:1px solid var(--hair)"><b>${esc(fdt(h.at))}</b> · ${esc(nameOf(h.uid))} · ${esc(h.accion)}${h.status ? ` · ${STATUS[h.status]?.n || h.status}` : ''}${h.removed ? `<div class="muted">Eliminado: ${esc(JSON.stringify(h.removed)).slice(0, 300)}</div>` : ''}</div>`).join('')}</details>`;
-  if (it.cell && (st === 'sin_dano' || st === 'con_dano')) body += `<div class="blk"><div class="f"><label>Apartamento detrás de esta celda (opcional)</label><select data-k="apto"><option value="">No sé / no aplica</option>${APTS.filter(a => aptFloor(a) === it.floor).map(a => `<option ${+d.apto === a ? 'selected' : ''}>${a}</option>`).join('')}</select></div>${d.capturado ? `<p class="muted" style="font-size:12px;margin:8px 0 0">Levantado en fachada por ${esc(nameOf(d.capturado.uid))} el ${esc(fdt(d.capturado.at))}.</p>` : ''}</div>`;
+  if (it.cell && d.capturado) body += `<div class="blk">${d.capturado ? `<p class="muted" style="font-size:12px;margin:8px 0 0">Levantado en fachada por ${esc(nameOf(d.capturado.uid))} el ${esc(fdt(d.capturado.at))}.</p>` : ''}</div>`;
   if (Plat.isOwner && Plat.rest && recs[ed.id]) body += `<div class="blk" id="verBox" style="font-size:12.5px"><button class="btn small" id="verSrv" type="button">Versiones guardadas en el servidor</button></div>`;
   if (Plat.isOwner && d.status) body += `<button class="btn danger small" id="reopen" type="button" style="margin-top:4px">Reabrir elemento (borra el estado, conserva el historial)</button>`;
   $('#edBody').innerHTML = body;
@@ -1802,7 +1836,7 @@ function hzHTML(h, i, it) {
   const c = SEV[h.severidad]?.c || '#c7c7cc';
   const opt = (list, v) => `<option value="">Seleccione…</option>` + list.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const src = unit === 'ml' ? 'longitud' : unit === 'm²' ? 'area' : null;
-  const suggest = (src && num(h[src]) > 0 && num(h[src]) !== num(h.cantidad) ? `<button class="btn small" data-use="${src}" data-h="${i}" type="button">Usar ${src === 'area' ? 'área' : 'longitud'} medida (${fmt(num(h[src]))} ${unit})</button>` : '') + (it?.cell && unit === 'm²' && num(h.cantidad) !== it.area ? ` <button class="btn small" data-use="celda" data-h="${i}" type="button">Usar el paño completo de la celda (${fmt(it.area)} m²)</button>` : '');
+  const suggest = (src && num(h[src]) > 0 && num(h[src]) !== num(h.cantidad) ? `<button class="btn small" data-use="${src}" data-h="${i}" type="button">Usar ${src === 'area' ? 'área' : 'longitud'} medida (${fmt(num(h[src]))} ${unit})</button>` : '') + (it?.area && unit === 'm²' && num(h.cantidad) !== it.area ? ` <button class="btn small" data-use="celda" data-h="${i}" type="button">Usar el paño completo de la celda (${fmt(it.area)} m²)</button>` : '');
   const useEjes = it && (['s1', 's2', 'cub'].includes(it.sec) || /estructura/i.test(it.name));
   return `<div class="blk hz" style="--c:${c}">
     <div class="hz-h"><b>Daño ${i + 1}</b><span class="badge">${esc(dCode(it, h, i))}</span>${h.severidad ? `<span class="badge" style="background:${c};color:#fff">${SEV[h.severidad].n}</span>` : ''}${h.atrib ? `<span class="badge">${ATRIB[h.atrib].s}</span>` : ''}<button class="btn small danger" data-delhz="${i}" type="button">Eliminar</button></div>
@@ -1815,7 +1849,7 @@ function hzHTML(h, i, it) {
       <div class="f c3"><label>Atribución del daño <em>*</em></label><select data-h="${i}" data-k="atrib"><option value="">Seleccione…</option>${Object.entries(ATRIB).map(([k, A]) => `<option value="${k}" ${h.atrib === k ? 'selected' : ''}>${A.n}</option>`).join('')}</select></div>
       <div class="f c3"><label>Justificación de la atribución ${h.atrib && h.atrib !== 'sismo' ? '<em>*</em>' : ''}</label><input data-h="${i}" data-k="atribJust" value="${esc(h.atribJust || '')}" placeholder="${h.atrib === 'sismo' ? 'Opcional (p. ej., patrón de fisuración típico de sismo)' : 'Ej.: manchas de humedad antiguas con fisura reactivada'}"></div>
       ${useEjes ? `<div class="f c2"><label>Eje / referencia estructural</label><input data-h="${i}" data-k="eje" list="ejesList" value="${esc(h.eje || '')}" placeholder="Ej.: C-5"></div>` : ''}
-      ${it.cell ? `<div class="f c2"><label>Posición en la celda</label><select data-h="${i}" data-k="pos"><option value="">—</option>${POS9.map(p => `<option ${h.pos === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>` : ''}
+      ${it.parts ? `<div class="f c2"><label>Parte <em>*</em></label><select data-h="${i}" data-k="parte"><option value="">Seleccione…</option>${it.parts.map(p => `<option ${h.parte === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>` : ''}${it.cell && !it.parts ? `<div class="f c2"><label>Posición en el tramo</label><select data-h="${i}" data-k="pos"><option value="">—</option>${POS9.map(p => `<option ${h.pos === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>` : ''}
       ${/^p\d+-(pasillo|cielo)$/.test(it.id) ? `<div class="f c2"><label>Frente al apartamento</label><select data-h="${i}" data-k="frente"><option value="">—</option>${APTS.filter(a => aptFloor(a) === it.floor).map(a => `<option ${h.frente == a ? 'selected' : ''}>${a}</option>`).join('')}<option ${h.frente === 'Hall de ascensores' ? 'selected' : ''}>Hall de ascensores</option><option ${h.frente === 'Escalera' ? 'selected' : ''}>Escalera</option></select></div>` : ''}
       <div class="f ${useEjes || it.cell || /^p\d+-(pasillo|cielo)$/.test(it.id) ? 'c4' : 'c6'}"><label>Ubicación exacta dentro del elemento</label><input data-h="${i}" data-k="ubicacion" value="${esc(h.ubicacion)}" placeholder="Ej.: esquina superior junto al marco de la puerta, a 1,8 m del piso"></div>
       <div class="f c2"><label>Ancho de fisura (mm)</label><input data-h="${i}" data-k="ancho" inputmode="decimal" value="${esc(h.ancho)}" placeholder="0,5"></div>
@@ -1876,7 +1910,7 @@ document.addEventListener('change', async e => {
   await persistSoon(true); renderEditor();
 });
 document.addEventListener('click', async e => {
-  const dz = e.target.closest('.sheet [data-desc]'); if (dz && ed) { await persistSoon(true); const [f, b, l] = dz.dataset.desc.split('|'); openDescent(f, +b, l); return; }
+  const dz = e.target.closest('.sheet [data-desc]'); if (dz && ed) { await persistSoon(true); const [f, b, l] = dz.dataset.desc.split('|'); openDescent(f, b === 'undefined' ? -1 : +b, l); return; }
   if (!ed || !e.target.closest('.sheet')) return;
   const t = e.target.closest('button'); if (!t) return;
   if (t.id === 'nextBtn') {
@@ -2013,23 +2047,14 @@ function respaldoHTML() {
   if (Date.now() - r.at > 36 * 3600e3) return `<div class="banner lock">⚠️ No hay respaldo en Drive desde el ${esc(fdt(r.at))}. Revise el servidor.</div>`;
   return `<div class="banner info">Último respaldo en Drive: ${esc(fdt(r.at))} · correcto.</div>`;
 }
-function fachUsadas() { const u = {}; Object.keys(recs).forEach(id => { const m = id.match(/^(F\d+)-B(\d+)-/); if (m && recs[id].status) u[m[1]] = Math.max(u[m[1]] || 0, +m[2]); }); return u; }
 function fachPanelHTML() {
-  const inp = (i, k, v, w, extra = '') => `<input data-ff="${k}" data-i="${i}" value="${esc(v)}" style="width:${w}" ${extra}>`;
-  return `<div class="card glass" style="margin-bottom:16px"><h3 style="margin-top:0">Cuadrícula de fachadas</h3>
-    <p class="muted" style="font-size:12.5px;margin-top:-4px">Cada fachada se divide en bajadas (franjas verticales, una por descenso en cuerda), numeradas de izquierda a derecha mirando la fachada desde afuera. Los largos y el número de bajadas son <b>aproximados, tomados de los planos</b>: ajústelos con el contratista de alturas antes de empezar. En “Referencias” puede anotar qué se ve en cada bajada (separadas por punto y coma), por ejemplo: <i>balcones amarillos; franja azul; ventanas 03</i>. No reduzca las bajadas por debajo de las que ya tienen registros.</p>
-    <div style="overflow:auto"><table style="border-collapse:collapse;font-size:13px" id="fachTbl"><tr>${['Código', 'Nombre', 'Ejes', 'Largo (m)', 'Bajadas', 'Franja', 'Referencias por bajada'].map(h => `<th style="text-align:left;padding:6px;border-bottom:1px solid var(--hair)">${h}</th>`).join('')}</tr>
-    ${FACH.map((f, i) => `<tr><td style="padding:6px"><b>${esc(f.id)}</b></td><td style="padding:4px">${inp(i, 'nombre', f.nombre, '250px')}</td><td style="padding:4px">${inp(i, 'ejes', f.ejes || '', '110px')}</td><td style="padding:4px">${inp(i, 'largo', f.largo, '70px', 'inputmode="decimal"')}</td><td style="padding:4px">${inp(i, 'bajadas', f.bajadas, '60px', 'inputmode="numeric"')}</td><td style="padding:6px;white-space:nowrap">≈ ${fmt(f.largo / f.bajadas)} m</td><td style="padding:4px">${inp(i, 'notas', (f.notas || []).join('; '), '300px')}</td></tr>`).join('')}</table></div>
-    <div class="rep-actions"><button class="btn primary" id="fachSave">Guardar cuadrícula</button><span class="muted" style="font-size:12.5px">${ITEMS.filter(i => i.cell).length} celdas en total (${FACH.reduce((t, f) => t + f.bajadas, 0)} bajadas × ${LEVELS.length} niveles)</span></div></div>`;
+  return `<div class="card glass" style="margin-bottom:16px"><h3 style="margin-top:0">Fachadas por apartamento</h3>
+    <p class="muted" style="font-size:12.5px;margin-top:-4px">Cada cara se inspecciona por apartamentos, con las aberturas tomadas de los planos de fachada. Si en sitio alguna cara no coincide (por ejemplo, la ubicación de los apartamentos 06 y 08), avise para corregir la distribución.</p>
+    <div style="overflow:auto"><table style="border-collapse:collapse;font-size:13px" id="fachTbl"><tr>${['Cara', 'Nombre', 'Apartamentos por piso', 'Franjas azules', 'Fichas'].map(h => `<th style="text-align:left;padding:6px;border-bottom:1px solid var(--hair)">${h}</th>`).join('')}</tr>
+    ${FACH.map(f => `<tr><td style="padding:6px"><b>${esc(f.id)}</b></td><td style="padding:6px">${esc(f.nombre)}</td><td style="padding:6px">${f.cols.filter(c => c.t === 'a').map(c => c.n).join(', ') || '—'}</td><td style="padding:6px">${f.cols.filter(c => c.t === 's').length || '—'}</td><td style="padding:6px">${SECTIONS.find(s => s.id === 'f-' + f.id).items.length}</td></tr>`).join('')}</table></div>
+    <p class="muted" style="font-size:12.5px">${ITEMS.filter(i => i.cell).length} fichas de fachada en total.</p></div>`;
 }
-function bindFachPanel() {
-  $('#fachSave')?.addEventListener('click', async () => {
-    const out = FACH.map(f => ({ ...f })); const usadas = fachUsadas();
-    $$('#fachTbl [data-ff]').forEach(el => { const f = out[+el.dataset.i], k = el.dataset.ff, v = el.value.trim(); if (k === 'largo') f.largo = num(v); else if (k === 'bajadas') f.bajadas = Math.round(num(v)); else if (k === 'notas') f.notas = v ? v.split(';').map(x => x.trim()) : []; else f[k] = v; });
-    for (const f of out) { if (!(f.largo > 0) || !(f.bajadas >= 1) || f.bajadas > 60 || !f.nombre) { toast(`Revise los datos de ${f.id}`); return; } if (f.bajadas < (usadas[f.id] || 0)) { toast(`${f.id} ya tiene registros hasta la bajada ${usadas[f.id]}: no puede tener menos`); return; } }
-    try { config = await Rest.putConfig({ fachadas: out }); try { localStorage.setItem('koa_fach', JSON.stringify(config.fachadas)); } catch { } buildFachadas(config.fachadas); toast('Cuadrícula guardada'); updateBadges(); vAdmin(); } catch (e) { toast(e.message || 'No se pudo guardar'); }
-  });
-}
+function bindFachPanel() { }
 // ---------- Usuarios (servidor propio) ----------
 function usersPanelHTML() {
   const us = Object.values(Plat.users || {});
@@ -2107,7 +2132,7 @@ function csvDetail() {
   ITEMS.forEach(it => {
     const r = recs[it.id];
     const base = [GROUPS[it.group].n, it.secName, it.name, stateLabel(it.id), r?.atendidoPor || ''];
-    if (r?.status === 'con_dano' && r.hallazgos?.length) r.hallazgos.forEach((h, i) => rows.push([...base, i + 1, dCode(it, h, i), h.elemento, h.dano, SEV[h.severidad]?.n || '', ATRIB[h.atrib]?.n || '', h.atribJust || '', h.eje || '', [h.frente ? 'Frente a ' + h.frente : '', h.pos, h.ubicacion].filter(Boolean).join(' · '), h.ancho, h.longitud, h.area, h.rep, REP_BY[h.rep]?.name || '', h.rep === 'R99' ? h.unidad : REP_BY[h.rep]?.unit || '', h.cantidad, h.espec, h.comentario, (h.fotos || []).map(fotoCode).join(' '), fdt(r.updatedAt), nameOf(r._uid)]));
+    if (r?.status === 'con_dano' && r.hallazgos?.length) r.hallazgos.forEach((h, i) => rows.push([...base, i + 1, dCode(it, h, i), h.elemento, h.dano, SEV[h.severidad]?.n || '', ATRIB[h.atrib]?.n || '', h.atribJust || '', h.eje || '', [h.parte, h.frente ? 'Frente a ' + h.frente : '', h.pos, h.ubicacion].filter(Boolean).join(' · '), h.ancho, h.longitud, h.area, h.rep, REP_BY[h.rep]?.name || '', h.rep === 'R99' ? h.unidad : REP_BY[h.rep]?.unit || '', h.cantidad, h.espec, h.comentario, (h.fotos || []).map(fotoCode).join(' '), fdt(r.updatedAt), nameOf(r._uid)]));
     else rows.push([...base, '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', r?.nota || (r?.intentos || []).map(x => `${fdt(x.at)}: ${x.nota}`).join(' | '), (r?.fotos || []).length, fdt(r?.updatedAt), r ? nameOf(r._uid) : '']);
   });
   dl('KOA-detalle-de-danos.csv', csv(rows));
@@ -2117,18 +2142,17 @@ const stPill = id => `<span class="pill" style="background:${stateColor(id)}">${
 // Numeración de fotos para el informe
 function photoIndex() { return { get: fotoCode }; }
 function planHTML(f) {
-  const cols = Array.from({ length: f.bajadas }, (_, i) => i + 1);
-  return `${keyPlan(f.id, 130, 'papel')}<table class="plan"><tr><th></th>${cols.map(b => `<th>B${pad2(b)}</th>`).join('')}</tr>${LEVELS.map(l => `<tr><th>${lvlName(l)}</th>${cols.map(b => { const id = cellId(f.id, b, l), st = itemState(id), r = recs[id]; const n = r?.status === 'con_dano' ? (r.hallazgos || []).length : 0; return `<td style="background:${st === 'pendiente' ? '#ececf0' : stateColor(id)};color:${st === 'pendiente' ? '#999' : '#fff'}">${n || (st === 'sin_dano' ? '✓' : st === 'pendiente' ? '' : '•')}</td>`; }).join('')}</tr>`).join('')}</table>
-  <p style="font-size:10.5px;color:#555">Vista desde el exterior; bajadas numeradas de izquierda a derecha${(f.notas || []).some(Boolean) ? ' (' + f.notas.map((n, i) => n ? `B${pad2(i + 1)}: ${esc(n)}` : '').filter(Boolean).join(' · ') + ')' : ''}. El número es la cantidad de daños de la celda y el color su severidad máxima (verde: sin daño; gris: pendiente). Cada daño se identifica como fachada‑bajada‑piso‑daño, por ejemplo ${f.id}-B03-P08-D1, código que también queda marcado en el muro.</p>`;
+  return `${keyPlan(f.id, 130, 'papel')}<div style="color:#333">${elevHTML(f, false)}</div>
+  <p style="font-size:10.5px;color:#555">Cara vista desde el exterior, de izquierda a derecha. Cada recuadro es la cara exterior de un apartamento, con sus ventanas y balcón; el número junto al apartamento es la cantidad de daños y el color su severidad máxima (verde: sin daño; gris claro: pendiente). Las líneas dobles son las dilataciones de placa. Cada daño se identifica como cara‑apartamento‑daño, por ejemplo ${f.id}-A1102-D1, código que también queda marcado en el muro.</p>`;
 }
 const SCOPES = () => [['todo', 'Informe completo'], ['comunes', 'Áreas comunes'], ['fachadas', 'Fachadas (todas)'], ...FACH.map(f => [f.id, `Fachada ${f.id} · ${f.nombre}`]), ['aptos', 'Apartamentos'], ['privadas', 'Locales y depósitos']];
 function hzTable(it, r, PI) {
   const ph = (refs, esc_) => `<div class="rphotos">${(refs || []).map(p => `<figure><img data-ph="${p}"><figcaption>${PI.get(p) || ''}${esc_ === p ? ' · detalle con escala' : ''}</figcaption></figure>`).join('')}</div>`;
   return (r.hallazgos || []).map((h, i) => {
     const unit = h.rep === 'R99' ? h.unidad : REP_BY[h.rep]?.unit;
-    return `<div class="item"><div class="ih"><span>${esc(dCode(it, h, i))} · ${esc(it.cell ? it.secName + ' · ' + it.nivel + ', bajada ' + it.baj : it.name)}</span><span>${h.atrib ? `<span class="pill" style="background:#555">${ATRIB[h.atrib].n}</span> ` : ''}${pill(h.severidad)}</span></div>
+    return `<div class="item"><div class="ih"><span>${esc(dCode(it, h, i))} · ${esc(it.cell ? it.name.split(' · ').slice(1).join(' · ') + ' · ' + it.secName : it.name)}</span><span>${h.atrib ? `<span class="pill" style="background:#555">${ATRIB[h.atrib].n}</span> ` : ''}${pill(h.severidad)}</span></div>
     <table><tr><th style="width:24%">Elemento afectado</th><td>${esc(h.elemento)}</td><th style="width:18%">Tipo de daño</th><td>${esc(h.dano)}</td></tr>
-    <tr><th>Ubicación</th><td colspan="3">${h.eje ? `Eje ${esc(h.eje)} · ` : ''}${h.frente ? `Frente a ${esc(h.frente)} · ` : ''}${h.pos ? `Posición en la celda: ${esc(h.pos)} · ` : ''}${r.apto && it.cell ? `Detrás: apto ${esc(r.apto)} · ` : ''}${esc(h.ubicacion || (h.eje || h.frente || h.pos ? '' : '—'))}</td></tr>
+    <tr><th>Ubicación</th><td colspan="3">${h.eje ? `Eje ${esc(h.eje)} · ` : ''}${h.frente ? `Frente a ${esc(h.frente)} · ` : ''}${h.parte ? `<b>${esc(h.parte)}</b> · ` : ''}${h.pos ? `Posición: ${esc(h.pos)} · ` : ''}${esc(h.ubicacion || (h.eje || h.frente || h.pos || h.parte ? '' : '—'))}</td></tr>
     <tr><th>Medidas</th><td colspan="3">Ancho de fisura: ${h.ancho ? fmt(num(h.ancho)) + ' mm' : '—'} · Longitud: ${h.longitud ? fmt(num(h.longitud)) + ' m' : '—'} · Área: ${h.area ? fmt(num(h.area)) + ' m²' : '—'}</td></tr>
     ${h.atribJust ? `<tr><th>Atribución</th><td colspan="3">${esc(ATRIB[h.atrib]?.n || '')}: ${esc(h.atribJust)}</td></tr>` : ''}
     <tr><th>Reparación recomendada</th><td colspan="3"><b>${esc(h.rep)} · ${esc(REP_BY[h.rep]?.name || '')}</b> — Cantidad: <b>${fmt(num(h.cantidad))} ${esc(unit || '')}</b></td></tr>
@@ -2186,10 +2210,10 @@ function reportHTML(draft, scope = 'todo') {
     ${equipos ? `<tr><th>Equipos utilizados</th><td>${esc(equipos)}</td></tr>` : ''}
   </table>
   <h2>2. Alcance</h2>
-  <p>La inspección cubre: (a) las <b>áreas comunes</b> del edificio: sótanos −1 y −2 (parqueaderos de forma global, rampas, muros de contención, cuartos técnicos y circulaciones), piso 1 (acceso, lobby, zona común y piscina), puntos fijos y pasillos de los pisos 2 a 11, cubierta e instalaciones comunes; (b) las <b>fachadas exteriores</b>, inspeccionadas desde el exterior mediante descensos en cuerda y divididas en celdas por bajada y piso, cada una con un código único; (c) en cada uno de los <b>130 apartamentos</b>, los dos muros que lindan con áreas comunes: el <b>muro hacia el pasillo</b> y el <b>muro de fachada</b> (cara interior); y (d) los muros de los <b>2 locales comerciales</b> y los <b>9 depósitos</b> que lindan con áreas comunes. En total se definieron <b>${RI.length}</b> elementos de inspección.</p>
+  <p>La inspección cubre: (a) las <b>áreas comunes</b> del edificio: sótanos −1 y −2 (parqueaderos de forma global, rampas, muros de contención, cuartos técnicos y circulaciones), piso 1 (acceso, lobby, zona común y piscina), puntos fijos y pasillos de los pisos 2 a 11, cubierta e instalaciones comunes; (b) las <b>fachadas exteriores</b>, inspeccionadas desde el exterior mediante descensos en cuerda, apartamento por apartamento (muro, ventanas, balcón y dilataciones de cada uno), además de las franjas azules y el frente del local; (c) en cada uno de los <b>130 apartamentos</b>, los dos muros que lindan con áreas comunes: el <b>muro hacia el pasillo</b> y el <b>muro de fachada</b> (cara interior); y (d) los muros de los <b>2 locales comerciales</b> y los <b>9 depósitos</b> que lindan con áreas comunes. En total se definieron <b>${RI.length}</b> elementos de inspección.</p>
   <p>El alcance se limita a la identificación, medición y recomendación de reparación de los daños observados.</p>
   <h2>3. Metodología</h2>
-  <p>Inspección visual elemento por elemento${equipos ? `, con apoyo de ${esc(equipos)}` : ''}. Cada elemento se clasifica como <i>sin daño</i> (con foto de evidencia), <i>con daño</i>, <i>sin acceso</i> (con registro de intentos) o <i>no aplica</i>. Para cada daño se registra el elemento afectado, el tipo de daño, la severidad, la atribución al sismo, la ubicación, las medidas (ancho de fisura, longitud y área), la reparación recomendada con su cantidad de obra, el procedimiento específico de reparación, un comentario técnico y de 1 a 4 fotografías numeradas con sello de fecha, ubicación e inspector; en fisuras y grietas, una de ellas es de detalle con escala. El número de cada fotografía (F‑0001…) lo asigna el servidor al recibirla y no cambia. Cada daño tiene un código propio (elemento‑D1, D2…). En fachada, el levantamiento se hace por bajadas: en cada celda (fachada‑bajada‑piso) el personal de alturas registra fotografías, tipo de daño, posición, medidas y nota de voz, y marca el código del daño en el muro; el profesional responsable clasifica y cuantifica cada daño a partir de ese levantamiento.${capt.length ? ' Personal de captura en fachada: ' + capt.map(p => esc(p.nombre)).join(', ') + '.' : ''}</p>
+  <p>Inspección visual elemento por elemento${equipos ? `, con apoyo de ${esc(equipos)}` : ''}. Cada elemento se clasifica como <i>sin daño</i> (con foto de evidencia), <i>con daño</i>, <i>sin acceso</i> (con registro de intentos) o <i>no aplica</i>. Para cada daño se registra el elemento afectado, el tipo de daño, la severidad, la atribución al sismo, la ubicación, las medidas (ancho de fisura, longitud y área), la reparación recomendada con su cantidad de obra, el procedimiento específico de reparación, un comentario técnico y de 1 a 4 fotografías numeradas con sello de fecha, ubicación e inspector; en fisuras y grietas, una de ellas es de detalle con escala. El número de cada fotografía (F‑0001…) lo asigna el servidor al recibirla y no cambia. Cada daño tiene un código propio (elemento‑D1, D2…). En fachada, el levantamiento se hace por líneas de apartamentos: en la cara exterior de cada apartamento el personal de alturas registra fotografías, la parte afectada, tipo de daño, medidas y nota de voz, y marca el código del daño en el muro; el profesional responsable clasifica y cuantifica cada daño a partir de ese levantamiento.${capt.length ? ' Personal de captura en fachada: ' + capt.map(p => esc(p.nombre)).join(', ') + '.' : ''}</p>
   <table><tr><th>Severidad</th><th>Criterio</th></tr>
     <tr><td>${pill('leve')}</td><td>Daño superficial o estético (p. ej., fisuras capilares en revoque o pintura) que no compromete el funcionamiento del elemento.</td></tr>
     <tr><td>${pill('moderado')}</td><td>Daño que requiere reparación localizada del elemento (p. ej., fisuras de 1 a 3 mm, desprendimientos parciales, desajuste de carpinterías).</td></tr>
@@ -2208,7 +2232,7 @@ function reportHTML(draft, scope = 'todo') {
   <h3>5.1 Cantidades por nivel</h3>
   <table><tr><th>Código</th><th>Unidad</th>${[-2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(f => `<th class="num">${f === 12 ? 'Cub.' : f < 0 ? 'S' + f : 'P' + f}</th>`).join('')}<th class="num">Gral.</th></tr>${q.map(r => `<tr><td>${r.code}</td><td>${esc(r.unit)}</td>${[-2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(f => `<td class="num">${r.pisos[f] ? fmt(r.pisos[f]) : ''}</td>`).join('')}<td class="num">${r.pisos.Gral ? fmt(r.pisos.Gral) : ''}</td></tr>`).join('')}</table>
   ${has('comunes') ? `<h2 class="pb">6. Detalle de daños — áreas comunes</h2>${detailFor('comunes')}` : ''}
-  ${has('fachadas') ? `<h2 class="pb">7. Fachadas exteriores</h2><h3>7.1 Planos de daños por fachada</h3>${FACH.filter(f => RI.some(it => it.fach === f.id)).map(f => `<h3 style="margin-top:14px">${esc(f.id)} · ${esc(f.nombre)} <span style="font-weight:400;color:#666">· ${esc(f.ejes || '')} · ≈ ${fmt(f.largo)} m</span></h3>${planHTML(f)}`).join('')}<h3>7.2 Detalle de daños por celda</h3>${detailFor('fachadas')}` : ''}
+  ${has('fachadas') ? `<h2 class="pb">7. Fachadas exteriores</h2><h3>7.1 Planos de daños por fachada</h3>${FACH.filter(f => RI.some(it => it.fach === f.id)).map(f => `<h3 style="margin-top:14px">${esc(f.id)} · ${esc(f.nombre)} <span style="font-weight:400;color:#666">· ${esc(f.ejes || '')}</span></h3>${planHTML(f)}`).join('')}<h3>7.2 Detalle de daños por apartamento y tramo</h3>${detailFor('fachadas')}` : ''}
   ${has('aptos') ? `<h2 class="pb">8. Apartamentos</h2>
   <h3>8.1 Estado de los muros por apartamento</h3>${aptTable}
   <h3>8.2 Detalle de daños por apartamento</h3>${detailFor('aptos')}` : ''}

@@ -75,11 +75,12 @@ El destino se configura en `/etc/koa-respaldo.env` con `DRIVE_WEBHOOK`, la direc
 
 El servidor aplica estas reglas; la página solo las refleja. Una celda de fachada que el ingeniero ya revisó queda en solo lectura para el usuario de captura.
 
-## Fachadas: levantamiento por bajadas
+## Fachadas: levantamiento por apartamentos (versión 4)
 
-- Cada fachada (`F1`…`F6`) se divide en **bajadas** (franjas verticales de un descenso en cuerda, numeradas de izquierda a derecha mirando desde afuera) y **niveles** (remate y pisos 11 a 1). Cada celda tiene un código, p. ej. `F1-B05-P08`, y cada daño el suyo, `F1-B05-P08-D1`, que se marca con tiza en el muro y queda estampado en las fotos.
-- La cuadrícula (nombre, ejes, largo, número de bajadas y referencias visibles) se ajusta en **Administración → Cuadrícula de fachadas**. Los valores iniciales son aproximados, tomados de los planos.
-- **Modo descenso** (botón `B01 ▼`): pantalla de botones grandes para el técnico. Por cada celda: *Sin daño* (foto), *Hay daño* (daño típico, foto general, foto de detalle con regla, posición, medidas, nota de voz) o *No se pudo revisar*.
+- Cada cara (`F1`…`F7`) se dibuja como un alzado: un recuadro por apartamento con sus ventanas, ventanales y balcón, las franjas azules y las dilataciones dobles de cada placa. Son **215 fichas**: remate de cada cara, cara exterior de cada apartamento (`F1-A1102`), franjas azules de arriba abajo (`F1-FR1`), tramos de primer piso (`F1-T1`), sótano (`F2-S1`) y los tramos del frente del local y la terraza (`F7-T1`…`T7`). Detalle en `SPEC-v4-fachada-por-apartamentos.md`.
+- Cada daño se ubica en una **parte** de la ficha (muro, ventana 1…n, ventanal con baranda, balcón · antepecho, balcón · borde inferior, dilatación superior; en las franjas, el piso). El código del daño, p. ej. `F1-A1102-D1`, se marca con tiza y queda estampado en las fotos.
+- La distribución de cada cara está en `FACH_DEF` (index.html), tomada de los planos de la licencia; **Administración → Fachadas** la muestra en modo lectura.
+- **Modo descenso** (botón `02 ▼` sobre cada línea de apartamentos): pantalla de botones grandes para el técnico. Por cada ficha: *Sin daño* (foto), *Hay daño* (parte, daño típico, foto general, foto de detalle con regla, medidas, nota de voz) o *No se pudo revisar*.
 - El ingeniero ve las celdas levantadas en **Por clasificar** y completa severidad, atribución, reparación, cantidad y comentario.
 - El informe se puede generar por partes (una fachada a la vez) e incluye el **plano de daños** de cada fachada.
 

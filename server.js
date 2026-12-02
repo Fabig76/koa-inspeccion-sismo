@@ -22,7 +22,7 @@ const PHOTOS = path.join(DATA, 'photos');
 const AUDIOS = path.join(DATA, 'audios');
 const F = { state: path.join(DATA, 'state.json'), users: path.join(DATA, 'users.json'), sessions: path.join(DATA, 'sessions.json'), audit: path.join(DATA, 'auditoria.ndjson'), versions: path.join(DATA, 'versiones.ndjson'), fotos: path.join(DATA, 'fotos.json'), respaldo: path.join(DATA, 'respaldo-estado.json') };
 const ROLES = ['admin', 'inspector', 'captura', 'consulta'];
-const CELDA_RE = /^F\d{1,2}-B\d{2}-(P\d{2}|REM)$/;
+const CELDA_RE = /^F\d{1,2}-(B\d{2}-(P\d{2}|REM)|A\d{3,4}|FR\d|REM|T\d|S\d)$/;
 const ORIGENES = (process.env.ORIGENES || 'https://fabig76.github.io').split(',').map(s => s.trim()).filter(Boolean);
 const SESSION_DAYS = 30;
 fs.mkdirSync(PHOTOS, { recursive: true }); fs.mkdirSync(AUDIOS, { recursive: true });
