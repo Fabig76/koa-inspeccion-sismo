@@ -1457,6 +1457,28 @@ function vComunes() {
     SECTIONS.filter(s => s.group === 'comunes').map(secCard).join('');
 }
 const pad2 = n => String(n).padStart(2, '0');
+// Plano de ubicación: planta del edificio (norte arriba) con la cara de la fachada resaltada, desde dónde se mira y hacia dónde corre la numeración de las bajadas
+const KP = { P: [[0, 42], [44, 42], [44, 0], [33, 0], [33, 31], [0, 31]], ids: ['F1', 'F2', 'F3', 'F4', 'F5', 'F6'] };
+function keyPlan(fid, size = 150, tema = '') {
+  const k = KP.ids.indexOf(fid); if (k < 0) return '';
+  const S = 2.5, ox = 40, oy = 34, pt = p => [ox + p[0] * S, oy + p[1] * S];
+  const col = tema === 'papel' ? { l: '#333', f: '#e9ebf0', t: '#333', m: '#777' } : { l: 'var(--text)', f: 'rgba(142,142,147,.18)', t: 'var(--text)', m: 'var(--muted)' };
+  const pts = KP.P.map(pt), a = pts[k], b = pts[(k + 1) % 6];
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, nx = -uy, ny = ux; // normal hacia afuera
+  const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ex = mx + nx * 22, ey = my + ny * 22;
+  const lab = (i, t) => { const A = pts[i], B = pts[(i + 1) % 6], X = (A[0] + B[0]) / 2, Y = (A[1] + B[1]) / 2, d = Math.hypot(B[0] - A[0], B[1] - A[1]), NX = -(B[1] - A[1]) / d, NY = (B[0] - A[0]) / d; return `<text x="${X + NX * 9}" y="${Y + NY * 9 + 3}" text-anchor="middle" font-size="8.5" font-weight="${i === k ? 800 : 500}" fill="${i === k ? '#ff9f0a' : col.m}">${t}</text>`; };
+  return `<svg class="kplan" viewBox="0 0 190 190" width="${size}" height="${size}" role="img" aria-label="Ubicación de la fachada ${fid} en la planta del edificio">
+    <polygon points="${pts.map(p => p.join(',')).join(' ')}" fill="${col.f}" stroke="${col.l}" stroke-width="1.2" stroke-opacity=".55"/>
+    <text x="${ox + 15 * S}" y="${oy + 16 * S}" text-anchor="middle" font-size="8" fill="${col.m}">Zona común</text>
+    ${KP.ids.map((id, i) => i === k ? '' : lab(i, id)).join('')}
+    <line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#ff9f0a" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="${ex}" cy="${ey}" r="5" fill="#0a84ff"/><line x1="${ex}" y1="${ey}" x2="${mx + nx * 6}" y2="${my + ny * 6}" stroke="#0a84ff" stroke-width="2"/>
+    <polygon points="${mx + nx * 4},${my + ny * 4} ${mx + nx * 11 + ux * 4},${my + ny * 11 + uy * 4} ${mx + nx * 11 - ux * 4},${my + ny * 11 - uy * 4}" fill="#0a84ff"/>
+    <text x="${a[0] + nx * 3 + ux * 2}" y="${a[1] + ny * 3 + (ny > .5 ? 9 : ny < -.5 ? -3 : 3)}" text-anchor="${nx > .5 ? 'start' : nx < -.5 ? 'end' : 'middle'}" font-size="7.5" font-weight="700" fill="#ff9f0a" dx="${nx * 4}">B01</text>
+    <text x="6" y="12" font-size="8" fill="${col.m}">N ↑</text>
+    <text x="96" y="186" text-anchor="middle" font-size="8.5" fill="${col.t}"><tspan fill="#0a84ff">●</tspan> desde aquí se mira · <tspan fill="#ff9f0a" font-weight="700">${fid}</tspan></text>
+  </svg>`;
+}
 function gridHTML(f, live) {
   const cols = Array.from({ length: f.bajadas }, (_, i) => i + 1);
   return `<div class="gridwrap"><table class="gridf"><tr><th></th>${cols.map(b => `<th>${live && !Plat.viewer ? `<button class="bajbtn" data-desc="${f.id}|${b}" title="Iniciar el descenso por la bajada ${b}${(f.notas || [])[b - 1] ? ' · ' + esc(f.notas[b - 1]) : ''}">B${pad2(b)}<span>▼</span></button>` : 'B' + pad2(b)}</th>`).join('')}</tr>
@@ -1467,7 +1489,7 @@ function vFachadas() {
   const porClas = Plat.captura ? [] : ITEMS.filter(it => it.cell && itemState(it.id) === 'por_clasificar');
   const cards = SECTIONS.filter(s => s.group === 'fachadas').map(s => {
     const f = s.fach, st = stats(s.items);
-    return `<div class="fac glass" id="sec-${s.id}" style="margin-bottom:16px"><h3>${esc(s.name)}</h3><div class="muted">${esc(f.ejes || '')} · ≈ ${fmt(f.largo)} m · ${f.bajadas} bajadas · ${st.done}/${st.total} celdas completas${st.clas ? ` · <b>${st.clas} por clasificar</b>` : ''}</div>${gridHTML(f, true)}</div>`;
+    return `<div class="fac glass" id="sec-${s.id}" style="margin-bottom:16px"><div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div style="flex:none">${keyPlan(f.id, 150)}</div><div style="flex:1;min-width:240px"><h3>${esc(s.name)}</h3><div class="muted">${esc(f.ejes || '')} · ≈ ${fmt(f.largo)} m · ${f.bajadas} bajadas · ${st.done}/${st.total} celdas completas${st.clas ? ` · <b>${st.clas} por clasificar</b>` : ''}</div>${keyPlan(f.id) ? '<div class="muted" style="font-size:12px;margin-top:6px">En el plano: la línea naranja es esta fachada, el punto azul es desde dónde se mira y <b>B01</b> marca dónde empieza la numeración de las bajadas (de izquierda a derecha).</div>' : ''}</div></div>${gridHTML(f, true)}</div>`;
   }).join('');
   $('#view').innerHTML = `<div class="card glass" style="margin-bottom:16px;font-size:13.5px;line-height:1.5"><b>Cómo se levanta la fachada.</b> <span class="muted">Las bajadas se cuentan de izquierda a derecha mirando la fachada desde afuera. Toque <b>B01 ▼</b> para iniciar el descenso por esa bajada: el técnico registra cada piso con fotos, tipo de daño, medidas y nota de voz, y marca con tiza el código del daño en el muro. Después el ingeniero clasifica cada daño (severidad, atribución, reparación y cantidad). Toque una celda para abrirla.</span>
     <div class="legend"><span><i style="background:rgba(142,142,147,.4)"></i>Pendiente</span><span><i style="background:#34c759"></i>Sin daño</span><span><i style="background:#30b0c7"></i>Capturado · por clasificar</span><span><i style="background:#ffb340"></i>Incompleto</span><span><i style="background:${SEV.leve.c}"></i>Leve</span><span><i style="background:${SEV.moderado.c}"></i>Moderado</span><span><i style="background:${SEV.severo.c}"></i>Severo</span><span><i style="background:${SEV.critico.c}"></i>Crítico</span><span><i style="background:${STATUS.no_acceso.c}"></i>Sin acceso</span></div></div>
@@ -1523,7 +1545,7 @@ function renderDesc() {
   const it = BY_ID[desc.id], d = desc.draft, lvl = LEVELS[desc.i];
   const ro = readOnly() || !canEditRec(d);
   const nota = (desc.f.notas || [])[desc.b - 1]; const sug = !d.apto && aptoSug(it);
-  let h = `<div class="dhead"><div class="dcode">${esc(desc.id)}</div><div class="dsub">${lvlName(lvl)} · bajada ${desc.b} de ${desc.f.bajadas}${nota ? ' · ' + esc(nota) : ''}</div><div class="ddots" id="dDots"></div></div>`;
+  let h = `<div class="dhead">${keyPlan(desc.fid, 120)}<div class="dcode">${esc(desc.id)}</div><div class="dsub">${lvlName(lvl)} · bajada ${desc.b} de ${desc.f.bajadas}${nota ? ' · ' + esc(nota) : ''}</div><div class="ddots" id="dDots"></div></div>`;
   if (ro) h += `<div class="banner lock">${Plat.viewer ? 'Acceso de consulta: solo lectura.' : config.locked ? 'Inspección cerrada: solo lectura.' : 'Esta celda ya fue revisada por el ingeniero o la registró otro usuario: solo lectura.'}</div>`;
   if (!d.status) h += ro ? '<div class="blk muted" style="text-align:center">Celda sin revisar.</div>' : `<div class="dbig">
       <label class="bigbtn ok">${IC.cam}<span>Sin daño<small>Tome la foto de la celda</small></span><input type="file" accept="image/*" capture="environment" data-dph="sin"></label>
@@ -2096,7 +2118,7 @@ const stPill = id => `<span class="pill" style="background:${stateColor(id)}">${
 function photoIndex() { return { get: fotoCode }; }
 function planHTML(f) {
   const cols = Array.from({ length: f.bajadas }, (_, i) => i + 1);
-  return `<table class="plan"><tr><th></th>${cols.map(b => `<th>B${pad2(b)}</th>`).join('')}</tr>${LEVELS.map(l => `<tr><th>${lvlName(l)}</th>${cols.map(b => { const id = cellId(f.id, b, l), st = itemState(id), r = recs[id]; const n = r?.status === 'con_dano' ? (r.hallazgos || []).length : 0; return `<td style="background:${st === 'pendiente' ? '#ececf0' : stateColor(id)};color:${st === 'pendiente' ? '#999' : '#fff'}">${n || (st === 'sin_dano' ? '✓' : st === 'pendiente' ? '' : '•')}</td>`; }).join('')}</tr>`).join('')}</table>
+  return `${keyPlan(f.id, 130, 'papel')}<table class="plan"><tr><th></th>${cols.map(b => `<th>B${pad2(b)}</th>`).join('')}</tr>${LEVELS.map(l => `<tr><th>${lvlName(l)}</th>${cols.map(b => { const id = cellId(f.id, b, l), st = itemState(id), r = recs[id]; const n = r?.status === 'con_dano' ? (r.hallazgos || []).length : 0; return `<td style="background:${st === 'pendiente' ? '#ececf0' : stateColor(id)};color:${st === 'pendiente' ? '#999' : '#fff'}">${n || (st === 'sin_dano' ? '✓' : st === 'pendiente' ? '' : '•')}</td>`; }).join('')}</tr>`).join('')}</table>
   <p style="font-size:10.5px;color:#555">Vista desde el exterior; bajadas numeradas de izquierda a derecha${(f.notas || []).some(Boolean) ? ' (' + f.notas.map((n, i) => n ? `B${pad2(i + 1)}: ${esc(n)}` : '').filter(Boolean).join(' · ') + ')' : ''}. El número es la cantidad de daños de la celda y el color su severidad máxima (verde: sin daño; gris: pendiente). Cada daño se identifica como fachada‑bajada‑piso‑daño, por ejemplo ${f.id}-B03-P08-D1, código que también queda marcado en el muro.</p>`;
 }
 const SCOPES = () => [['todo', 'Informe completo'], ['comunes', 'Áreas comunes'], ['fachadas', 'Fachadas (todas)'], ...FACH.map(f => [f.id, `Fachada ${f.id} · ${f.nombre}`]), ['aptos', 'Apartamentos'], ['privadas', 'Locales y depósitos']];
