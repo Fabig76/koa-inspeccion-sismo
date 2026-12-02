@@ -94,6 +94,10 @@ async def main():
         await pg.click('[data-status="con_dano"]'); await pg.wait_for_selector('select[data-k="tipico"]')
         await pg.select_option('select[data-k="tipico"]','T13'); await pg.wait_for_timeout(400)
         T('plantilla interior', await pg.input_value('select[data-k="rep"]')=='R08' and await pg.query_selector('select[data-k="frente"]') is not None)
+        await pg.set_input_files('input[multiple][data-addph="h0"]',[F]*6); await pg.wait_for_function("document.querySelectorAll('#edBody .hz .photos img').length>=6",timeout=30000)
+        T('varias fotos por daño de una vez', await pg.evaluate("__koa.ed().draft.hallazgos[0].fotos.length")==6 and await pg.query_selector('input[data-addph="h0"]') is not None)
+        await pg.set_input_files('input[multiple][data-addph="gen"]',[F]*5); await pg.wait_for_function("__koa.ed().draft.fotos.length==5",timeout=30000)
+        T('varias fotos generales', True)
         await pg.click('.sheet [data-close]')
         # informe por fachada
         await pg.click('[data-view="informe"]'); await pg.select_option('#repScope','F1'); await pg.click('#genRep'); await pg.wait_for_selector('#paper .elev')
