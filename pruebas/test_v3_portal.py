@@ -35,6 +35,7 @@ async def main():
         T('sin daño avanza solo', True)
         await pg.click('[data-dact="dano"]'); await pg.wait_for_selector('[data-dtip="T01"]')
         await pg.click('[data-dtip="T01"]'); await pg.wait_for_selector('[data-dtip="T01"].on')
+        T('descenso: también deja subir fotos guardadas', await pg.evaluate("document.querySelectorAll('[data-dph=\"g0\"]:not([capture])').length==1 && document.querySelectorAll('[data-dph=\"e0\"]:not([capture])').length==1"))
         await pg.set_input_files('[data-dph="g0"]',F); await pg.wait_for_selector('.dfotos .ph img')
         await pg.set_input_files('[data-dph="e0"]',F); await pg.wait_for_function("document.querySelectorAll('.dfotos .ph').length==2")
         await pg.click('[data-dparte="Balcón · antepecho"]'); await pg.wait_for_selector('[data-dparte="Balcón · antepecho"].on')
