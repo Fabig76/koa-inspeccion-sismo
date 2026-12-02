@@ -1319,23 +1319,27 @@ async function buildingScene(el, onPick) {
     return { g, len, r: [rx / len, rz / len], n: [nx / off, nz / off] };
   };
   const tex = cv => { const t = new THREE.CanvasTexture(cv); if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; };
-  const balc = std(0xE8B24F, { roughness: .7 }), slabM = std(0xdedbd3);
-  const glass = (c, x, y, w, h) => { const g = c.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, DK ? '#f6d98a' : '#8fa6bf'); g.addColorStop(1, DK ? '#6b7c95' : '#44586f'); c.fillStyle = '#fbfbf9'; c.fillRect(x - 2, y - 2, w + 4, h + 4); c.fillStyle = g; c.fillRect(x, y, w, h); c.fillStyle = '#fbfbf9'; c.fillRect(x + w / 2 - 1, y, 2, h); };
-  const tint = (c, id, x, y, w, h) => { if (!BY_ID[id] || itemState(id) === 'pendiente') return; c.save(); c.globalAlpha = .55; c.fillStyle = stateColor(id); c.fillRect(x, y, w, h); c.globalAlpha = 1; c.strokeStyle = stateColor(id); c.lineWidth = 4; c.strokeRect(x + 2, y + 2, w - 4, h - 4); c.restore(); };
+  const balc = std(0xF5B30F, { roughness: .6, emissive: 0xF5B30F, emissiveIntensity: .22 }), slabM = std(0xdedbd3);
+  const glass = (c, x, y, w, h) => { const g = c.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, DK ? '#f6d98a' : '#6f8aa8'); g.addColorStop(1, DK ? '#6b7c95' : '#2f4359'); c.fillStyle = '#fbfbf9'; c.fillRect(x - 2, y - 2, w + 4, h + 4); c.fillStyle = g; c.fillRect(x, y, w, h); c.fillStyle = '#fbfbf9'; c.fillRect(x + w / 2 - 1, y, 2, h); };
+  const tint = (c, id, x, y, w, h) => { if (!BY_ID[id] || itemState(id) === 'pendiente') return; c.save(); c.globalAlpha = .62; c.fillStyle = stateColor(id); c.fillRect(x, y, w, h); c.globalAlpha = 1; c.strokeStyle = stateColor(id); c.lineWidth = 5; c.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5); c.restore(); };
+  const AZ = '#17497c', GR = '#8d9bb5', AM = '#F5B30F';
   const drawFace = F => {
     const { f, cv, len } = F, c = cv.getContext('2d'), Wc = cv.width, Hc = cv.height, tot = f.cols.reduce((t, k) => t + k.w, 0), top = PX, fh = HF * PX;
-    c.fillStyle = '#fdfcf8'; c.fillRect(0, 0, Wc, Hc);
+    c.fillStyle = '#f4f3ee'; c.fillRect(0, 0, Wc, Hc);
     c.fillStyle = '#dcd9d1'; c.fillRect(0, 0, Wc, top); tint(c, `${f.id}-REM`, 0, 0, Wc, top);
     let x = 0;
     f.cols.forEach((k, j) => { const w = k.w / tot * Wc;
       if (k.t === 's') { const p1o = typeof f.p1[j] === 'object', hh = fh * (p1o ? 10 : 11);
-        c.fillStyle = '#2B4F86'; c.fillRect(x, top, w, hh); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(x, top, 3, hh); c.fillRect(x + w - 3, top, 3, hh);
+        c.fillStyle = AZ; c.fillRect(x, top, w, hh); c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(x, top, 3, hh); c.fillRect(x + w - 3, top, 3, hh);
         if (k.h) for (let r = 0; r < hh / fh; r++) glass(c, x + w / 2 - 9, top + r * fh + 16, 18, 30);
         tint(c, `${f.id}-${k.k}`, x, top, w, hh);
         if (p1o) { c.fillStyle = '#c9b68c'; c.fillRect(x, top + 10 * fh, w, fh); tint(c, `${f.id}-${f.p1[j].k}`, x, top + 10 * fh, w, fh); }
       } else PISOS.forEach((fl, r) => { const y = top + r * fh, p1 = fl === 1 ? f.p1[j] : 'a';
-        if (p1 !== 'a') { c.fillStyle = '#2a2f38'; c.fillRect(x, y, w, fh); const n = Math.max(2, Math.round(w / 60)); for (let i = 0; i < n; i++) glass(c, x + 6 + i * (w - 6) / n, y + 14, (w - 6) / n - 8, fh - 16); tint(c, `${f.id}-${p1.k}`, x, y, w, fh); return; }
+        if (p1 !== 'a') { c.fillStyle = '#2a2f38'; c.fillRect(x, y, w, fh); if (f.id === 'F1') { c.fillStyle = AM; c.fillRect(x, y - 6, w, 26); c.fillStyle = '#fff'; c.font = 'bold 22px system-ui,sans-serif'; c.textBaseline = 'middle'; c.fillText('koa', x + 14, y + 7); } const n = Math.max(2, Math.round(w / 60)); for (let i = 0; i < n; i++) glass(c, x + 6 + i * (w - 6) / n, y + 14, (w - 6) / n - 8, fh - 16); tint(c, `${f.id}-${p1.k}`, x, y, w, fh); return; }
         const ops = fl === 1 ? k.o.replace('B', 'P') : k.o, n = ops.length, sw = w / (n || 1);
+        if (!n) { c.fillStyle = AZ; c.fillRect(x, y, w, fh + 1); }
+        for (let i = 0; i < n - 1; i++) if (ops[i] === 'V' && ops[i + 1] === 'V' && (fl * 7 + j * 3 + i * 5) % 4 === 0) { c.fillStyle = GR; c.fillRect(x + sw * (i + .5), y + 13, sw, 35); }
+        for (let i = 0; i < n; i++) if (ops[i] === 'V' && (fl * 5 + j * 7 + i * 3) % 5 === 0) { c.fillStyle = GR; c.fillRect(x + sw * (i + .5) - 17, y + 48, 34, fh - 48); }
         for (let i = 0; i < n; i++) { const cx = x + sw * (i + .5), t = ops[i]; if (t === 'V') glass(c, cx - 15, y + 15, 30, 31); else if (t === 'P') { glass(c, cx - 17, y + 9, 34, 46); c.fillStyle = '#fbfbf9'; c.fillRect(cx - 17, y + 36, 34, 2); } else glass(c, cx - 21, y + 8, 42, 50); }
         tint(c, `${f.id}-A${fl * 100 + (+k.n)}`, x, y, w, fh);
         c.fillStyle = 'rgba(70,68,62,.55)'; c.fillRect(x, y + fh - 3, w, 1.2); c.fillRect(x, y + fh + 1, w, 1.2); });
@@ -1344,7 +1348,7 @@ async function buildingScene(el, onPick) {
   };
   FACH.filter(f => FACES[f.id] && f.cols.length).forEach(f => {
     const [A, B] = FACES[f.id], q = quad(A, B, 0, HT + 1, .06), cv = document.createElement('canvas'); cv.width = Math.round(q.len * PX); cv.height = Math.round((HT + 1) * PX);
-    const map = tex(cv), m = new THREE.Mesh(q.g, std(0xffffff, { map, side: THREE.DoubleSide, roughness: .8 })); m.receiveShadow = true; real.add(m);
+    const map = tex(cv), m = new THREE.Mesh(q.g, std(0xffffff, { map, side: THREE.DoubleSide, roughness: .8, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .32 })); m.receiveShadow = true; real.add(m);
     const F = { f, cv, map, len: q.len }; faces.push(F);
     const tot = f.cols.reduce((t, k) => t + k.w, 0); let x = 0;
     f.cols.forEach(k => { const w = k.w / tot * q.len;
@@ -1354,10 +1358,11 @@ async function buildingScene(el, onPick) {
           const sl = new THREE.Mesh(new THREE.BoxGeometry(2.6, .14, 1.3), slabM); sl.position.set(px, y - .07, pz); sl.rotation.y = ang; sl.castShadow = true; real.add(sl); } });
       x += w; });
   });
+  { const mq = new THREE.Mesh(new THREE.BoxGeometry(10.5, 1.1, 2.6), balc); mq.position.set(38.5, 2.9, 1.3); mq.castShadow = true; real.add(mq); }
   // Frente diagonal del local (F7) y zona común sobre la plataforma
   const f7 = FACH.find(f => f.id === 'F7'), q7 = quad([33, 42], [2, 11], -2.95, -.1, .06), cv7 = document.createElement('canvas'); cv7.width = 960; cv7.height = 64;
   const F7 = { map: tex(cv7) }; real.add(new THREE.Mesh(q7.g, std(0xffffff, { map: F7.map, side: THREE.DoubleSide })));
-  const draw7 = () => { const c = cv7.getContext('2d'), tr = f7?.tramos || [], n = tr.length || 7, w = 960 / n; c.fillStyle = '#2a2f38'; c.fillRect(0, 0, 960, 64); for (let i = 0; i < n; i++) { glass(c, i * w + 6, 10, w - 12, 50); if (tr[i]) tint(c, `F7-${tr[i][0]}`, i * w, 0, w, 64); } F7.map.needsUpdate = true; };
+  const draw7 = () => { const c = cv7.getContext('2d'), tr = f7?.tramos || [], n = tr.length || 7, w = 960 / n; c.fillStyle = '#2a2f38'; c.fillRect(0, 0, 960, 64); c.fillStyle = AM; c.fillRect(0, 0, 960, 9); for (let i = 0; i < n; i++) { glass(c, i * w + 6, 16, w - 12, 44); if (tr[i]) tint(c, `F7-${tr[i][0]}`, i * w, 0, w, 64); } F7.map.needsUpdate = true; };
   const terr = new THREE.Mesh(ext([[2.6, 11.2], [32.8, 11.2], [32.8, 41.4]], .14), std(DK ? 0x6d7078 : 0xddd6c8)); terr.receiveShadow = true; root.add(terr);
   const water = new THREE.MeshPhysicalMaterial({ color: 0x4fb7e6, roughness: .08, metalness: .1, clearcoat: 1 });
   const jac = new THREE.Mesh(new THREE.BoxGeometry(3.4, .22, 3.4), water); jac.position.set(28.5, .22, -29); root.add(jac);
@@ -1379,19 +1384,19 @@ async function buildingScene(el, onPick) {
       else if (sevMax === 1) c = new THREE.Color(0xff9f0a).lerp(c, .45);
       const tocado = st.done > 0 || sevMax >= 0;
       if (+f < 0 || porPiso) m.material.color.copy(c); else m.material.color.setHex(+f === 12 ? 0xb9bec8 : 0xf1efe9);
-      if (rings[f]) rings[f].material.color.copy(porPiso || !tocado ? new THREE.Color(0xe9e7e1) : c);
+      if (rings[f]) { rings[f].material.color.copy(c); rings[f].material.emissive.copy(c); rings[f].material.emissiveIntensity = .35; rings[f].visible = !porPiso && tocado; }
       m.userData.info = `${m.userData.label} · ${st.done}/${st.total} elementos (${st.pct}%)` + (st.con ? ` · ${st.con} con daño` : '');
     }
     faces.forEach(drawFace); draw7();
   };
-  const setMode = v => { porPiso = v; real.visible = !v; tog.textContent = v ? 'Ver fachadas reales' : 'Ver avance por piso'; for (let f = 1; f <= 11; f++) { rings[f].visible = !v; floors[f].scale.y = v ? .93 : 1; } colorize(); };
+  const setMode = v => { porPiso = v; real.visible = !v; tog.textContent = v ? 'Ver fachadas reales' : 'Ver avance por piso'; for (let f = 1; f <= 11; f++) floors[f].scale.y = v ? .93 : 1; colorize(); };
   tog.onclick = () => setMode(!porPiso); setMode(false);
   const controls = new Orbit(cam, renderer.domElement);
   controls.target.set(0, 11, 0); controls.enableDamping = true; controls.autoRotate = true; controls.autoRotateSpeed = .55;
   controls.minDistance = 45; controls.maxDistance = 220; controls.maxPolarAngle = Math.PI * .5;
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let hot = null, downAt = null;
   const pick = ev => { const r = renderer.domElement.getBoundingClientRect(); ptr.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, cam); const h = ray.intersectObjects(pickables, false)[0]; return h ? h.object : null; };
-  const glow = (o, hex) => { o.material.emissive?.setHex(hex); const r = rings[o.userData.floor]; if (r) r.material.emissive.setHex(hex ? 0x0a84ff : 0); };
+  const glow = (o, hex) => { o.material.emissive?.setHex(hex); };
   const setHot = o => { if (hot === o) return; if (hot) glow(hot, 0); hot = o; if (hot) { glow(hot, 0x1a3d80); hover.textContent = hot.userData.info || hot.userData.label; hover.style.opacity = 1; } else hover.style.opacity = 0; };
   renderer.domElement.addEventListener('pointermove', ev => setHot(pick(ev)));
   renderer.domElement.addEventListener('pointerleave', () => setHot(null));
