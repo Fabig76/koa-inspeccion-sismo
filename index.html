@@ -1600,28 +1600,53 @@ const pad2 = n => String(n).padStart(2, '0');
 // Plano de ubicación: planta del edificio (norte arriba) con la cara de la fachada resaltada, desde dónde se mira y hacia dónde corre la numeración de las bajadas
 const KP = { P: [[0, 42], [44, 42], [44, 0], [33, 0], [33, 31], [0, 31]], ids: ['F1', 'F2', 'F3', 'F4', 'F5', 'F6'] };
 function keyPlan(fid, size = 150, tema = '') {
-  const k = KP.ids.indexOf(fid); if (k < 0) return '';
+  const k = KP.ids.indexOf(fid); if (k < 0 && fid !== 'F7') return ''; // F7: frente diagonal entre el ala y la base
   const S = 2.5, ox = 40, oy = 34, pt = p => [ox + p[0] * S, oy + p[1] * S];
   const col = tema === 'papel' ? { l: '#333', f: '#e9ebf0', t: '#333', m: '#777' } : { l: 'var(--text)', f: 'rgba(142,142,147,.18)', t: 'var(--text)', m: 'var(--muted)' };
-  const pts = KP.P.map(pt), a = pts[k], b = pts[(k + 1) % 6];
+  const pts = KP.P.map(pt), a = k < 0 ? pt([33, 1]) : pts[k], b = k < 0 ? pt([2, 31]) : pts[(k + 1) % 6];
   const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, nx = -uy, ny = ux; // normal hacia afuera
   const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ex = mx + nx * 22, ey = my + ny * 22;
   const lab = (i, t) => { const A = pts[i], B = pts[(i + 1) % 6], X = (A[0] + B[0]) / 2, Y = (A[1] + B[1]) / 2, d = Math.hypot(B[0] - A[0], B[1] - A[1]), NX = -(B[1] - A[1]) / d, NY = (B[0] - A[0]) / d; return `<text x="${X + NX * 9}" y="${Y + NY * 9 + 3}" text-anchor="middle" font-size="8.5" font-weight="${i === k ? 800 : 500}" fill="${i === k ? '#ff9f0a' : col.m}">${t}</text>`; };
   return `<svg class="kplan" viewBox="0 0 190 190" width="${size}" height="${size}" role="img" aria-label="Ubicación de la fachada ${fid} en la planta del edificio">
     <polygon points="${pts.map(p => p.join(',')).join(' ')}" fill="${col.f}" stroke="${col.l}" stroke-width="1.2" stroke-opacity=".55"/>
-    <text x="${ox + 15 * S}" y="${oy + 16 * S}" text-anchor="middle" font-size="8" fill="${col.m}">Zona común</text>
+    <text x="${ox + (k < 0 ? 24 : 15) * S}" y="${oy + (k < 0 ? 25 : 16) * S}" text-anchor="middle" font-size="${k < 0 ? 6.5 : 8}" fill="${col.m}">Zona común</text>
     ${KP.ids.map((id, i) => i === k ? '' : lab(i, id)).join('')}
     <line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#ff9f0a" stroke-width="5" stroke-linecap="round"/>
     <circle cx="${ex}" cy="${ey}" r="5" fill="#0a84ff"/><line x1="${ex}" y1="${ey}" x2="${mx + nx * 6}" y2="${my + ny * 6}" stroke="#0a84ff" stroke-width="2"/>
     <polygon points="${mx + nx * 4},${my + ny * 4} ${mx + nx * 11 + ux * 4},${my + ny * 11 + uy * 4} ${mx + nx * 11 - ux * 4},${my + ny * 11 - uy * 4}" fill="#0a84ff"/>
     <text x="${a[0] + nx * 3 + ux * 2}" y="${a[1] + ny * 3 + (ny > .5 ? 9 : ny < -.5 ? -3 : 3)}" text-anchor="${nx > .5 ? 'start' : nx < -.5 ? 'end' : 'middle'}" font-size="7.5" font-weight="700" fill="#ff9f0a" dx="${nx * 4}">inicio</text>
-    <text x="6" y="12" font-size="8" fill="${col.m}">N ↑</text>
+    <text x="6" y="12" font-size="8" fill="${col.m}">N ↑</text>${k < 0 ? `<text x="${mx + nx * 30}" y="${my + ny * 30}" text-anchor="middle" font-size="7.5" fill="${col.m}" transform="rotate(-44 ${mx + nx * 30} ${my + ny * 30})">Vía a Montenegro</text>` : ''}
     <text x="96" y="186" text-anchor="middle" font-size="8.5" fill="${col.t}"><tspan fill="#0a84ff">●</tspan> desde aquí se mira · <tspan fill="#ff9f0a" font-weight="700">${fid}</tspan></text>
   </svg>`;
 }
 let fachSel = 'F1';
+// Esquema del frente diagonal (F7), visto desde la vía a Montenegro: arriba el borde de la terraza (piso 1), abajo el local (sótano −1).
+// Las proporciones salen de las plantas de piso 1 y sótano −1 (tramos de 8,17 · 17,69 · 5,08 m arriba y 9,17 · 17,44 · 5,08 m abajo).
+function f7HTML(f, live) {
+  const X = 24, W = 592, x = t => X + W * t, id = k => `${f.id}-${k}`;
+  const fill = k => itemState(id(k)) === 'pendiente' ? '#ECEAE4' : stateColor(id(k)), ink = k => itemState(id(k)) === 'pendiente' ? '#2C2C2A' : '#fff';
+  const n = k => { const r = recs[id(k)], c = r?.status === 'con_dano' ? (r.hallazgos || []).length : 0; return c ? ` · ${c} daño${c > 1 ? 's' : ''}` : itemState(id(k)) === 'sin_dano' ? ' ✓' : ''; };
+  const zona = (k, x0, x1, y, h, t1, t2, extra = '') => `<g data-item="${id(k)}" style="cursor:pointer"><rect x="${x(x0)}" y="${y}" width="${x(x1) - x(x0)}" height="${h}" fill="${fill(k)}" stroke="#5F5E5A" stroke-width="1"/>${extra}<text x="${x(x0) + 8}" y="${y + 16}" font-size="13" font-weight="700" fill="${ink(k)}">${k}${n(k)}</text><text x="${x(x0) + 8}" y="${y + 31}" font-size="10.5" fill="${ink(k)}">${t1}</text>${t2 ? `<text x="${x(x0) + 8}" y="${y + 44}" font-size="10.5" fill="${ink(k)}">${t2}</text>` : ''}<title>${esc(BY_ID[id(k)]?.name || k)}</title></g>`;
+  const rej = Array.from({ length: 4 }, (_, i) => `<rect x="${x(.03) + i * 38}" y="198" width="24" height="12" fill="none" stroke="#5F5E5A" stroke-width="1"/><path d="M${x(.03) + i * 38} 202h24M${x(.03) + i * 38} 206h24" stroke="#5F5E5A" stroke-width=".7"/>`).join('');
+  const vit = Array.from({ length: 6 }, (_, i) => { const a = x(.29) + 8 + i * ((x(.84) - x(.29) - 16) / 6); return `<rect x="${a + 3}" y="196" width="${(x(.84) - x(.29) - 16) / 6 - 8}" height="30" fill="#9FB6CC" stroke="#fff" stroke-width="1.5"/>`; }).join('');
+  const esc7 = `<path d="M${x(.865)} 226v-8h12v-8h12v-8h12v-8h12" fill="none" stroke="#5F5E5A" stroke-width="1.4"/>`;
+  return `<div class="elev" style="overflow-x:auto;margin-top:8px"><svg viewBox="0 0 640 338" style="min-width:560px;width:100%;display:block" font-family="system-ui,-apple-system,Segoe UI,sans-serif">
+  <text x="${X}" y="14" font-size="10.5" fill="currentColor">◀ hacia el ala del edificio (norte)</text><text x="${X + W}" y="14" font-size="10.5" fill="currentColor" text-anchor="end">hacia la base del edificio (ejes 1–2) ▶</text>
+  <text x="${X}" y="34" font-size="11" font-weight="700" fill="currentColor">ARRIBA · borde de la terraza de la zona común (piso 1)</text>
+  ${zona('T1', 0, .53, 40, 62, 'Gimnasio y jacuzzi:', 'jardinera y cerramiento', `<rect x="${x(.44)}" y="66" width="36" height="26" fill="#6FB8E0" stroke="#fff"/><path d="M${x(.37)} 52h${x(.53) - x(.37) - 8}M${x(.37)} 58h${x(.53) - x(.37) - 8}" stroke="#5F5E5A" stroke-width=".8" fill="none"/>`)}
+  ${zona('T2', .53, 1, 40, 62, 'Espejo de agua:', 'muro del borde y jardinera', `<ellipse cx="${x(.89)}" cy="72" rx="44" ry="16" fill="#6FB8E0" stroke="#fff"/>`)}
+  <rect x="${X}" y="102" width="${W}" height="5" fill="#444441"/>
+  <text x="${X}" y="124" font-size="11" font-weight="700" fill="currentColor">ABAJO · local comercial 2 y muros (sótano −1)</text>
+  <g data-item="${id('T4')}" style="cursor:pointer"><rect x="${x(.29)}" y="130" width="${x(.84) - x(.29)}" height="28" fill="${itemState(id('T4')) === 'pendiente' ? '#F5B30F' : stateColor(id('T4'))}" stroke="#5F5E5A"/><text x="${x(.29) + 8}" y="149" font-size="13" font-weight="700" fill="${itemState(id('T4')) === 'pendiente' ? '#412402' : '#fff'}">T4${n('T4')} <tspan font-size="10.5" font-weight="400">· Marquesina amarilla del local (voladizo)</tspan></text><title>${esc(BY_ID[id('T4')]?.name || '')}</title></g>
+  ${zona('T3', 0, .29, 130, 102, 'Muro blanco de', 'contención con rejillas', rej)}
+  ${zona('T5', .29, .84, 158, 74, 'Vitrinas, puertas y columnas del local', '', vit)}
+  ${zona('T6', .84, 1, 130, 102, 'Muro y escalera', 'occidental', esc7)}
+  ${zona('T7', 0, 1, 240, 46, 'Escaleras, rampa, barandas y andén frente al local (a nivel de la calle)', '')}
+  <text x="${X + W / 2}" y="308" font-size="11" fill="currentColor" text-anchor="middle">▲ Vía a Montenegro — usted mira el frente desde aquí</text>
+  <text x="${X + W / 2}" y="326" font-size="10" fill="currentColor" text-anchor="middle" opacity=".75">Esquema de ubicación, no a escala exacta.${live ? ' Toque un tramo para abrir su ficha.' : ''}</text></svg></div>`;
+}
 function elevHTML(f, live) {
-  if (!f.cols.length) return `<div class="pend-list" style="margin-top:10px">${SECTIONS.find(s => s.id === 'f-' + f.id).items.map(it => `<button data-item="${it.id}" style="text-align:left"><span class="dot" style="background:${stateColor(it.id)}"></span>${esc(it.name)}<small>${esc(stateLabel(it.id))}</small></button>`).join('')}</div>`;
+  if (!f.cols.length) return !live ? f7HTML(f, live) : f7HTML(f, live) + `<div class="pend-list" style="margin-top:10px">${SECTIONS.find(s => s.id === 'f-' + f.id).items.map(it => `<button data-item="${it.id}" style="text-align:left"><span class="dot" style="background:${stateColor(it.id)}"></span>${esc(it.name)}<small>${esc(stateLabel(it.id))}</small></button>`).join('')}</div>`;
   const tot = f.cols.reduce((t, c) => t + c.w, 0), U = 560 / tot, H = 32, X0 = 60, Y0 = live ? 44 : 30, sot = (f.sot || []).length;
   const fillOf = id => itemState(id) === 'pendiente' ? '#ECEAE4' : stateColor(id);
   const nOf = id => recs[id]?.status === 'con_dano' ? (recs[id].hallazgos || []).length : 0;
@@ -2243,7 +2268,7 @@ function vInforme() {
       <div class="stat glass"><small>Actividades a cotizar</small><b>${q.length}</b></div>
     </div>
     <div class="rep-actions">
-      <select id="repScope" style="max-width:280px" title="Parte del informe">${SCOPES().map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('')}</select>
+      <select id="repScope" style="max-width:280px" title="Parte del informe">${SCOPES().map(([v, n]) => `<option value="${v}"${v === repScopeSel ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
       <button class="btn primary" id="genRep">${complete ? 'Ver informe técnico' : 'Ver borrador del informe'}</button>
       <button class="btn" id="csvQ">Cuadro de cantidades (CSV)</button>
       <button class="btn" id="csvD">Detalle de daños (CSV)</button>
@@ -2252,6 +2277,7 @@ function vInforme() {
   </div>
   ${pend.length ? `<div class="card glass" style="margin-top:16px"><h3 style="margin-top:0">Elementos pendientes (${pend.length})</h3><div class="pend-list">${pend.slice(0, 400).map(it => `<button data-item="${it.id}"><span class="dot ${itemState(it.id) === 'incompleto' ? 'inc' : ''}" style="${itemState(it.id) === 'incompleto' ? '' : `background:${stateColor(it.id)}`}"></span>${esc(it.name)}<small>${esc(GROUPS[it.group].short)} · ${stateLabel(it.id)}</small></button>`).join('')}</div></div>` : ''}
   ${q.length ? `<div class="card glass" style="margin-top:16px"><h3 style="margin-top:0">Vista previa · cuadro de cantidades</h3><div style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">${['Código', 'Actividad', 'Unidad', 'Cantidad', 'Atrib. sismo', 'Ubicaciones'].map(h => `<th style="text-align:left;padding:6px;border-bottom:1px solid var(--hair)">${h}</th>`).join('')}${q.map(r => `<tr><td style="padding:6px">${r.code}</td><td style="padding:6px">${esc(r.name)}</td><td style="padding:6px">${esc(r.unit)}</td><td style="padding:6px;text-align:right">${fmt(r.total)}</td><td style="padding:6px;text-align:right">${fmt(r.sismo)}</td><td style="padding:6px;text-align:right">${r.n}</td></tr>`).join('')}</table></div></div>` : ''}`;
+  $('#repScope').onchange = e => { repScopeSel = e.target.value; };
   $('#genRep').onclick = () => buildReport(!complete, $('#repScope').value);
   $('#csvQ').onclick = csvQuantities; $('#csvD').onclick = csvDetail;
 }
@@ -2279,8 +2305,9 @@ const stPill = id => `<span class="pill" style="background:${stateColor(id)}">${
 function photoIndex() { return { get: fotoCode }; }
 function planHTML(f) {
   return `${keyPlan(f.id, 130, 'papel')}<div style="color:#333">${elevHTML(f, false)}</div>
-  <p style="font-size:10.5px;color:#555">Cara vista desde el exterior, de izquierda a derecha. Cada recuadro es la cara exterior de un apartamento, con sus ventanas y balcón; el número junto al apartamento es la cantidad de daños y el color su severidad máxima (verde: sin daño; gris claro: pendiente). Las líneas dobles son las dilataciones de placa. Cada daño se identifica como cara‑apartamento‑daño, por ejemplo ${f.id}-A1102-D1, código que también queda marcado en el muro.</p>`;
+  ${f.cols.length ? `<p style="font-size:10.5px;color:#555">Cara vista desde el exterior, de izquierda a derecha. Cada recuadro es la cara exterior de un apartamento, con sus ventanas y balcón; el número junto al apartamento es la cantidad de daños y el color su severidad máxima (verde: sin daño; gris claro: pendiente). Las líneas dobles son las dilataciones de placa. Cada daño se identifica como cara‑apartamento‑daño, por ejemplo ${f.id}-A1102-D1, código que también queda marcado en el muro.</p>` : `<p style="font-size:10.5px;color:#555">Frente visto desde la vía a Montenegro. Arriba, el borde de la terraza de la zona común; abajo, el local comercial 2 y los muros del sótano −1. El color de cada tramo es su severidad máxima (verde: sin daño; gris claro: pendiente). Cada daño se identifica como cara‑tramo‑daño, por ejemplo ${f.id}-T5-D1.</p>`}`;
 }
+let repScopeSel = 'todo'; // se conserva aunque la pantalla se redibuje al sincronizar
 const SCOPES = () => [['todo', 'Informe completo'], ['comunes', 'Áreas comunes'], ['fachadas', 'Fachadas (todas)'], ...FACH.map(f => [f.id, `Fachada ${f.id} · ${f.nombre}`]), ['aptos', 'Apartamentos'], ['privadas', 'Locales y depósitos']];
 function hzTable(it, r, PI) {
   const ph = (refs, esc_) => `<div class="rphotos">${(refs || []).map(p => `<figure><img data-ph="${p}"><figcaption>${PI.get(p) || ''}${esc_ === p ? ' · detalle con escala' : ''}</figcaption></figure>`).join('')}</div>`;
