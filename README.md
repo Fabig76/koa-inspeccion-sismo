@@ -90,7 +90,7 @@ El servidor aplica estas reglas; la página solo las refleja. Una ficha de facha
 - **Administración → Propietarios**: carga la lista de correos (CSV o filas pegadas de Excel: apartamento; correo; segundo correo; nombre), permite corregir el correo de un apartamento o desactivar su acceso, y da el enlace y un mensaje listo para enviar. Al cambiar un correo, la sesión anterior deja de servir.
 - **El ingeniero** ve esas fotos en la ficha de cada apartamento («Fotos del propietario»), con quién las envió y cuándo, y puede marcarlas como vistas o descartarlas. La lista de apartamentos marca los que tienen fotos y permite filtrarlos.
 - Los aportes quedan **aparte de la inspección** (`data/aportes.json`, `data/aportes/`, correos en `data/propietarios.json`): no crean registros, no cambian el avance ni entran al informe. Entran en la copia de seguridad a Drive.
-- Límites: 40 fotos por apartamento, bloqueo de 10 minutos tras 5 intentos fallidos, sesión de 12 horas; con la inspección cerrada no se reciben más fotos. Los correos de los propietarios no se guardan en este repositorio.
+- Límites: 3 fotos por muro (6 por apartamento), bloqueo de 10 minutos tras 5 intentos fallidos, sesión de 12 horas; con la inspección cerrada no se reciben más fotos. Los correos de los propietarios no se guardan en este repositorio.
 - Pruebas: `python3 pruebas/test_v4_propietarios.py` (después de `test_v3_servidor.py`).
 
 ## Modelo 3D de la pantalla de inicio

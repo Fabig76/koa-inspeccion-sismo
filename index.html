@@ -1472,7 +1472,7 @@ async function buildingScene(el, onPick) {
   scenes.add(obj); return obj;
 }
 
-async function aptScene(el, active = null) {
+async function aptScene(el, active = null, nombres = null) {
   if (!(await three())) { el.innerHTML = '<div class="fallback">Modelo 3D no disponible en este navegador.</div>'; return null; }
   const W = () => el.clientWidth, H = () => el.clientHeight;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -1510,7 +1510,7 @@ async function aptScene(el, active = null) {
   g.position.set(-AW / 2, 0, -AD / 2);
   // Etiquetas HTML
   const mkLbl = (txt, bg) => { const d = document.createElement('div'); d.className = 'lbl3d'; d.style.background = bg; d.textContent = txt; el.appendChild(d); return d; };
-  const lP = mkLbl('1 · Muro hacia pasillo', '#0a84ff'), lF = mkLbl('2 · Muro de fachada', '#ff9f0a');
+  const lP = mkLbl(nombres?.[0] || '1 · Muro hacia pasillo', '#0a84ff'), lF = mkLbl(nombres?.[1] || '2 · Muro de fachada', '#ff9f0a');
   const lC = mkLbl('Pasillo común', 'rgba(60,60,67,.6)'), lE = mkLbl('Exterior', 'rgba(60,60,67,.6)');
   const anchors = [[lP, [AW / 2, AH + .5, 0]], [lF, [AW / 2, AH + .5, AD]], [lC, [AW / 2, .2, -2.2]], [lE, [AW / 2, .2, AD + 2.4]]];
   const controls = new Orbit(cam, renderer.domElement); controls.enableDamping = true; controls.autoRotate = true; controls.autoRotateSpeed = 1.1; controls.minDistance = 10; controls.maxDistance = 40; controls.maxPolarAngle = Math.PI * .48;
@@ -2585,6 +2585,7 @@ function gateScreen(title, msg) {
   g.innerHTML = `<div class="lcard"><div class="logo">K</div><h1>${esc(title)}</h1><p>${msg}</p><div class="foot">Edificio KOA Apartamentos · Sismo del 10 de agosto de 2026 · Armenia, Quindío</div></div>`;
 }
 // ---------- Propietarios: aporte de fotos de los dos muros de su apartamento ----------
+const PMURO = { pasillo: 'Muro pasillo interno', fachada: 'Muro de fachada interno' }; // nombres que ve el propietario
 // El propietario entra con su apartamento y el correo registrado en la administración. Solo puede enviar fotos de su
 // apartamento y ver las que ya envió; no ve el portal, ni otros apartamentos, ni el informe. No califica nada.
 const PropRest = {
@@ -2636,31 +2637,31 @@ async function propApp() {
   root.innerHTML = `<div class="pwrap">
     <header class="phead"><div class="logo">K</div><div style="flex:1"><b>Edificio KOA · Apartamento ${esc(st.apto)}</b><small>Fotos para la inspección posterior al sismo</small></div><button class="btn small" id="pOut">Salir</button></header>
     <div class="card glass"><h3 style="margin-top:0">¿Qué necesitamos de usted?</h3>
-      <p style="margin:0 0 6px">Fotos de <b>solo dos muros</b> de su apartamento, vistos desde adentro: el que da al <b>pasillo</b> del edificio y el de la <b>fachada</b> (el de las ventanas y el balcón). Si tienen fisuras, grietas o desprendimientos, tome una foto general del muro y otra de cerca de cada daño. Si están bien, una foto general de cada uno es suficiente.</p>
+      <p style="margin:0 0 6px">Fotos de <b>solo dos muros</b> de su apartamento, vistos desde adentro: el <b>muro pasillo interno</b> (el que da al pasillo del edificio) y el <b>muro de fachada interno</b> (el de las ventanas y el balcón). Puede enviar <b>máximo 3 fotos de cada muro</b>: si hay fisuras, grietas o desprendimientos, una general del muro y las de cerca de los daños más notorios; si está bien, una foto general es suficiente.</p>
       <p class="muted" style="font-size:12.5px;margin:0">Usted no califica nada: el ingeniero revisa las fotos. Los demás muros del apartamento no hacen parte de esta inspección.</p></div>
     <div class="card glass"><h3 style="margin-top:0">1 · Elija de cuál muro son las fotos</h3>
       <div id="pCanvas" class="canvas3d" style="height:260px"></div>
-      <div class="walltabs" id="pWalls">${Object.entries(WALLS).map(([w, W]) => `<button type="button" style="--c:${W.c}" data-wall="${w}"><span class="sw" style="background:${W.c}"></span><span style="flex:1"><b>${w === 'pasillo' ? '1' : '2'} · ${W.n}</b><small>${esc(W.d)}</small></span></button>`).join('')}</div></div>
+      <div class="walltabs" id="pWalls">${Object.entries(WALLS).map(([w, W]) => `<button type="button" style="--c:${W.c}" data-wall="${w}"><span class="sw" style="background:${W.c}"></span><span style="flex:1"><b>${w === 'pasillo' ? '1' : '2'} · ${PMURO[w]}</b><small>${w === 'pasillo' ? 'El muro de su apartamento que da al pasillo del edificio, visto desde adentro (donde está la puerta de entrada).' : 'El muro de su apartamento que da al exterior, visto desde adentro (el de las ventanas y el balcón).'}</small></span></button>`).join('')}</div></div>
     <div class="card glass" id="pFormCard"></div>
     <div class="card glass" id="pList"></div>
     <p class="muted" style="font-size:12px;text-align:center;margin:4px 0 30px">Sus fotos solo las ven la administración y el ingeniero de la inspección.</p></div>`;
   $('#pOut').onclick = salir;
-  aptScene($('#pCanvas')).then(s => { scene = s; });
+  aptScene($('#pCanvas'), null, ['1 · ' + PMURO.pasillo, '2 · ' + PMURO.fachada]).then(s => { scene = s; });
   const form = () => {
     const c = $('#pFormCard');
     if (st.cerrado) { c.innerHTML = '<h3 style="margin-top:0">2 · Envíe las fotos</h3><p class="muted" style="margin:0">La inspección ya fue cerrada por la administración: no se reciben más fotos.</p>'; return; }
     if (!muro) { c.innerHTML = '<h3 style="margin-top:0">2 · Envíe las fotos</h3><p class="muted" style="margin:0">Primero toque arriba el muro del que va a enviar fotos.</p>'; return; }
-    const W = WALLS[muro], quedan = st.max - st.aportes.length;
-    c.innerHTML = `<h3 style="margin-top:0">2 · Fotos del <span style="color:${W.c}">${esc(W.n.toLowerCase())}</span></h3>
+    const W = WALLS[muro], PM = st.porMuro || 3, quedan = PM - st.aportes.filter(a => a.muro === muro).length;
+    c.innerHTML = `<h3 style="margin-top:0">2 · Fotos del <span style="color:${W.c}">${esc(PMURO[muro].toLowerCase())}</span></h3>
       <div class="photos" id="pPrev">${files.map((f, i) => `<div class="ph"><span class="num">${i + 1}</span><img src="${f.url}" alt="Foto"><button class="x" type="button" data-rm="${i}">×</button></div>`).join('')}
-        ${files.length < Math.min(12, quedan) ? `<label class="addph">${IC.cam}<span>Cámara</span><input type="file" accept="image/*" capture="environment" id="pCam"></label><label class="addph">${IC.gal}<span>Galería</span><input type="file" accept="image/*" multiple id="pGal"></label>` : ''}</div>
-      <p class="muted" style="font-size:12px;margin:6px 0 12px">${quedan > 0 ? `Puede enviar hasta 12 fotos cada vez. A este apartamento le quedan ${quedan} de ${st.max}.` : 'Este apartamento ya llegó al máximo de fotos. Retire alguna de la lista de abajo para enviar otra.'}</p>
+        ${files.length < quedan ? `<label class="addph">${IC.cam}<span>Cámara</span><input type="file" accept="image/*" capture="environment" id="pCam"></label><label class="addph">${IC.gal}<span>Galería</span><input type="file" accept="image/*" multiple id="pGal"></label>` : ''}</div>
+      <p class="muted" style="font-size:12px;margin:6px 0 12px">${quedan > 0 ? `Máximo ${PM} fotos de este muro. Le quedan ${quedan}.` : `Este muro ya tiene sus ${PM} fotos. Para enviar otra, retire alguna de la lista de abajo.`}</p>
       <div class="f" style="margin-bottom:10px"><label for="pD">¿Qué muestran estas fotos? <em>*</em></label><textarea id="pD" rows="3" maxlength="500" placeholder="Ej.: fisura diagonal junto a la ventana de la sala, de unos 80 cm">${esc(form.desc || '')}</textarea></div>
       <div class="grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px"><div class="f"><label for="pN">Su nombre <em>*</em></label><input id="pN" autocomplete="name" maxlength="100" value="${esc(quien.nombre || '')}"></div><div class="f"><label for="pT">Su teléfono</label><input id="pT" inputmode="tel" autocomplete="tel" maxlength="20" value="${esc(quien.tel || '')}"></div></div>
       <label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;margin-bottom:14px"><input type="checkbox" id="pOk" style="width:20px;height:20px;flex:none;margin-top:1px" ${quien.ok ? 'checked' : ''}><span>Autorizo a la administración del Edificio KOA a usar estas fotos y mis datos de contacto para la inspección y la reclamación ante la aseguradora.</span></label>
       <button class="btn primary" id="pSend" type="button" style="width:100%;justify-content:center;padding:13px" ${busy ? 'disabled' : ''}>${busy ? 'Enviando…' : `Enviar ${files.length || ''} foto${files.length === 1 ? '' : 's'}`}</button>
       <div id="pMsg" role="alert" style="min-height:20px;color:var(--red);font-size:13px;margin-top:10px"></div>`;
-    const add = fl => { const max = Math.min(12, quedan); for (const f of fl) { if (files.length >= max) { toast(`Máximo ${max} fotos en este envío`); break; } if (!/^image\//.test(f.type)) continue; files.push({ f, url: URL.createObjectURL(f) }); } form.desc = $('#pD').value; form(); };
+    const add = fl => { const max = quedan; for (const f of fl) { if (files.length >= max) { toast(`Solo caben ${max} foto(s) más de este muro`); break; } if (!/^image\//.test(f.type)) continue; files.push({ f, url: URL.createObjectURL(f) }); } form.desc = $('#pD').value; form(); };
     if ($('#pCam')) { $('#pCam').onchange = e => add(e.target.files); $('#pGal').onchange = e => add(e.target.files); }
     $('#pPrev').onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; URL.revokeObjectURL(files[+b.dataset.rm].url); files.splice(+b.dataset.rm, 1); form.desc = $('#pD').value; form(); };
     $('#pSend').onclick = enviar;
@@ -2687,7 +2688,7 @@ async function propApp() {
   };
   const lista = () => {
     const c = $('#pList'), n = st.aportes.length;
-    c.innerHTML = `<h3 style="margin-top:0">Fotos enviadas (${n} de ${st.max})</h3>` + (n ? Object.entries(WALLS).map(([w, W]) => { const l = st.aportes.filter(a => a.muro === w); return l.length ? `<h4 style="margin:12px 0 6px;color:${W.c}">${esc(W.n)} · ${l.length}</h4><div class="plist">${l.map(a => `<div class="pit"><img data-pph="${esc(a.foto)}" alt="Foto enviada"><div><p>${esc(a.desc)}</p><small>${fdt(a.at)} · ${a.visto ? 'Vista por el ingeniero' : 'Recibida'}</small>${a.visto || st.cerrado ? '' : `<button class="btn small" type="button" data-del="${a.id}">Retirar</button>`}</div></div>`).join('')}</div>` : ''; }).join('') : '<p class="muted" style="margin:0">Todavía no ha enviado fotos.</p>');
+    c.innerHTML = `<h3 style="margin-top:0">Fotos enviadas (${n} de ${st.max})</h3>` + (n ? Object.entries(WALLS).map(([w, W]) => { const l = st.aportes.filter(a => a.muro === w); return l.length ? `<h4 style="margin:12px 0 6px;color:${W.c}">${esc(PMURO[w])} · ${l.length} de ${st.porMuro || 3}</h4><div class="plist">${l.map(a => `<div class="pit"><img data-pph="${esc(a.foto)}" alt="Foto enviada"><div><p>${esc(a.desc)}</p><small>${fdt(a.at)} · ${a.visto ? 'Vista por el ingeniero' : 'Recibida'}</small>${a.visto || st.cerrado ? '' : `<button class="btn small" type="button" data-del="${a.id}">Retirar</button>`}</div></div>`).join('')}</div>` : ''; }).join('') : '<p class="muted" style="margin:0">Todavía no ha enviado fotos.</p>');
     $$('img[data-pph]', c).forEach(async im => { try { im.src = await PropRest.blobURL('api/prop/fotos/' + im.dataset.pph); } catch { im.alt = 'No disponible'; } });
     c.onclick = async e => { const im = e.target.closest('img[data-pph]'); if (im && im.src) return lightbox(im.src); const b = e.target.closest('[data-del]'); if (!b) return; if (!await ask('Retirar la foto', 'La foto dejará de estar disponible para el ingeniero. ¿Retirarla?', { ok: 'Retirar' })) return; try { await PropRest.req('DELETE', 'api/prop/aportes/' + b.dataset.del); await cargar(); form(); } catch (er) { if (!caduco(er)) toast(er.message); } };
   };

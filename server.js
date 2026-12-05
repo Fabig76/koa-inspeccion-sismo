@@ -93,7 +93,8 @@ function audit(o) { fs.appendFile(F.audit, JSON.stringify({ at: Date.now(), ...o
 
 // ---- propietarios y sus aportes de fotos ----
 const APTOS_OK = new Set(); for (let f = 1; f <= 11; f++) for (let n = 1; n <= 12; n++) if (!(f === 1 && (n === 6 || n === 8))) APTOS_OK.add(String(f * 100 + n));
-const MAIL_RE = /^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,24}$/, FOTO_RE = /^[a-z0-9]{8,40}$/, MAX_APORTES = 40, PROP_HORAS = 12;
+const MAIL_RE = /^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,24}$/, FOTO_RE = /^[a-z0-9]{8,40}$/, MAX_MURO = 3, MAX_APORTES = 6, // máximo 3 fotos por muro (pasillo y fachada)
+   PROP_HORAS = 12;
 const normMail = v => String(v || '').trim().toLowerCase();
 let prop = readJSON(F.prop, { aptos: {} }); prop.aptos ||= {};
 let aportes = readJSON(F.aportes, { items: {} }); aportes.items ||= {};
@@ -189,7 +190,7 @@ const server = http.createServer(async (req, res) => {
       const yo = propOf(req); if (!yo) return json(res, 401, { error: 'login' });
       const mios = () => aportesDe(yo.apto).filter(a => a.estado !== 'retirado').sort((a, b) => a.at - b.at);
       if (p === '/api/prop/logout' && req.method === 'POST') { const t = (req.headers.authorization || '').replace(/^Bearer\s+/i, ''); delete psess[sha(t)]; savePsess(); return json(res, 200, { ok: true }); }
-      if (p === '/api/prop/mis' && req.method === 'GET') return json(res, 200, { apto: yo.apto, max: MAX_APORTES, cerrado: !!state.config.locked, aportes: mios().map(a => ({ id: a.id, muro: a.muro, desc: a.desc, foto: a.foto, at: a.at, visto: a.estado === 'visto' || a.estado === 'descartado' })) });
+      if (p === '/api/prop/mis' && req.method === 'GET') return json(res, 200, { apto: yo.apto, max: MAX_APORTES, porMuro: MAX_MURO, cerrado: !!state.config.locked, aportes: mios().map(a => ({ id: a.id, muro: a.muro, desc: a.desc, foto: a.foto, at: a.at, visto: a.estado === 'visto' || a.estado === 'descartado' })) });
       let m = p.match(/^\/api\/prop\/fotos\/([^/]+)$/);
       if (m) {
         if (!FOTO_RE.test(m[1])) return json(res, 400, { error: 'id' });
@@ -213,7 +214,7 @@ const server = http.createServer(async (req, res) => {
         if (nombre.length < 3) return json(res, 400, { error: 'Escriba su nombre.' });
         if (b.autoriza !== true) return json(res, 400, { error: 'Debe autorizar el uso de las fotos para la reclamación.' });
         if (Object.values(aportes.items).some(a => a.apto === yo.apto && a.foto === foto)) return json(res, 200, { ok: true, existed: true });
-        if (mios().length >= MAX_APORTES) return json(res, 409, { error: `Este apartamento ya tiene ${MAX_APORTES} fotos, que es el máximo. Retire alguna para enviar otra.` });
+        if (mios().filter(a => a.muro === muro).length >= MAX_MURO) return json(res, 409, { error: `Este muro ya tiene ${MAX_MURO} fotos, que es el máximo. Retire alguna para enviar otra.` });
         const id = 'ap' + crypto.randomBytes(8).toString('hex'), tomada = +b.tomada > 1e12 && +b.tomada < Date.now() + 864e5 ? +b.tomada : null;
         aportes.items[id] = { id, apto: yo.apto, muro, desc, foto, nombre, tel, autoriza: true, at: Date.now(), tomada, estado: 'nuevo', ip };
         writeJSON(F.aportes, aportes); audit({ ev: 'aporte', apto: yo.apto, id, muro });

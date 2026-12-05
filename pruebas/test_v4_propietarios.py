@@ -70,11 +70,17 @@ T('ya vista, el propietario no la retira', call('DELETE', '/api/prop/aportes/' +
 call('PUT', '/api/prop/fotos/aaaaaaaa0002', p4, raw=JPG); ap2 = call('POST', '/api/prop/aportes', p4, dict(base, foto='aaaaaaaa0002', muro='pasillo'))[1]['id']
 T('retira una foto sin revisar', call('DELETE', '/api/prop/aportes/' + ap2, p4)[0] == 200)
 T('la retirada ya no aparece al ingeniero', len(call('GET', '/api/aportes', ing)[1]['items']) == 1)
+# máximo 3 fotos por muro
+for k in (3, 4, 5):
+    call('PUT', f'/api/prop/fotos/aaaaaaaa000{k}', p4, raw=JPG)
+r = [call('POST', '/api/prop/aportes', p4, dict(base, foto=f'aaaaaaaa000{k}'))[0] for k in (3, 4, 5)]
+T('máximo 3 fotos por muro', r == [200, 200, 409])
+T('el otro muro sí recibe', call('POST', '/api/prop/aportes', p4, dict(base, foto='aaaaaaaa0005', muro='pasillo'))[0] == 200)
 # cambio de correo por el administrador
 T('admin corrige el correo', call('PUT', '/api/propietarios/704', adm, {'correos': 'nuevo704@ejemplo.com', 'nombre': 'PRUEBA UNO'})[0] == 200)
 T('la sesión anterior deja de servir', call('GET', '/api/prop/mis', p4)[0] == 401)
 T('el correo viejo ya no entra', call('POST', '/api/prop/login', data={'apto': '704', 'correo': 'dueno704@ejemplo.com'})[0] == 401)
-p4 = call('POST', '/api/prop/login', data={'apto': '704', 'correo': 'nuevo704@ejemplo.com'})[1].get('token'); T('el correo nuevo entra y conserva sus fotos', bool(p4) and len(call('GET', '/api/prop/mis', p4)[1]['aportes']) == 1)
+p4 = call('POST', '/api/prop/login', data={'apto': '704', 'correo': 'nuevo704@ejemplo.com'})[1].get('token'); T('el correo nuevo entra y conserva sus fotos', bool(p4) and len(call('GET', '/api/prop/mis', p4)[1]['aportes']) == 4)
 T('admin desactiva el acceso', call('PUT', '/api/propietarios/705', adm, {'activo': False})[0] == 200 and call('GET', '/api/prop/mis', p5)[0] == 401)
 T('desactivado no entra', call('POST', '/api/prop/login', data={'apto': '705', 'correo': 'otro705@ejemplo.com'})[0] == 401)
 # bloqueo por intentos
