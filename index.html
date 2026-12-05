@@ -2547,7 +2547,8 @@ function serverGate(health) {
     <div class="f" style="text-align:left;margin-bottom:14px"><label for="gP">Contraseña</label><input id="gP" name="password" type="password" autocomplete="current-password" required></div>
     <button class="btn primary" id="gB" type="submit" style="width:100%;justify-content:center;padding:12px">Iniciar sesión</button>
     <div class="err" id="gE" role="alert" style="min-height:20px;color:var(--red);font-size:13px;margin-top:12px"></div>
-    <div class="foot">Sismo del 10 de agosto de 2026 · Armenia, Quindío<br><a href="${esc(propLink())}" style="color:inherit">Soy propietario: enviar fotos de mi apartamento</a></div></form>`;
+    <div style="border-top:1px solid rgba(127,127,127,.3);margin:6px 0 14px;padding-top:14px"><div style="font-size:13px;font-weight:600;margin-bottom:8px">¿Es propietario o residente?</div><a class="btn" id="gProp" href="${esc(propLink())}" style="width:100%;justify-content:center;padding:12px;text-decoration:none;border:2px solid #ff9f0a;color:inherit;font-weight:700;box-sizing:border-box">📷 Enviar fotos de mi apartamento</a></div>
+    <div class="foot">Sismo del 10 de agosto de 2026 · Armenia, Quindío</div></form>`;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) $('#gU')?.focus(); }, 50);
   return new Promise(resolve => {
     $('#gateForm').onsubmit = async ev => {
