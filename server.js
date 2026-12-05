@@ -6,6 +6,8 @@
  *  - Usuarios con rol: admin (administración), inspector (ingeniero), captura (técnico de fachada) y consulta (solo lectura). Acceso con usuario y contraseña.
  *  - Los datos (registros, perfiles, estado) y las fotos quedan en ./data (o DATA_DIR).
  *  - El inspector solo escribe sus propios registros y nunca borra nada; todo cambio queda en data/auditoria.ndjson.
+ *  - Propietarios: entran con su apartamento y el correo registrado, y solo pueden aportar fotos de los dos muros de su apartamento.
+ *    Esos aportes quedan en data/aportes.json y data/aportes/, aparte de la inspección; los correos, en data/propietarios.json.
  *  - CORS: la página puede servirse desde GitHub Pages (ORIGENES) o desde este mismo servidor.
  *
  *  Primer arranque (crea el administrador si no hay usuarios):
@@ -20,12 +22,13 @@ const ROOT = __dirname;
 const DATA = process.env.DATA_DIR || path.join(ROOT, 'data');
 const PHOTOS = path.join(DATA, 'photos');
 const AUDIOS = path.join(DATA, 'audios');
-const F = { state: path.join(DATA, 'state.json'), users: path.join(DATA, 'users.json'), sessions: path.join(DATA, 'sessions.json'), audit: path.join(DATA, 'auditoria.ndjson'), versions: path.join(DATA, 'versiones.ndjson'), fotos: path.join(DATA, 'fotos.json'), respaldo: path.join(DATA, 'respaldo-estado.json') };
+const APORTES = path.join(DATA, 'aportes'); // fotos aportadas por los propietarios (registro aparte de la inspección)
+const F = { state: path.join(DATA, 'state.json'), users: path.join(DATA, 'users.json'), sessions: path.join(DATA, 'sessions.json'), audit: path.join(DATA, 'auditoria.ndjson'), versions: path.join(DATA, 'versiones.ndjson'), fotos: path.join(DATA, 'fotos.json'), respaldo: path.join(DATA, 'respaldo-estado.json'), prop: path.join(DATA, 'propietarios.json'), aportes: path.join(DATA, 'aportes.json'), psess: path.join(DATA, 'sesiones-prop.json') };
 const ROLES = ['admin', 'inspector', 'captura', 'consulta'];
 const CELDA_RE = /^F\d{1,2}-(B\d{2}-(P\d{2}|REM)|A\d{3,4}|FR\d|REM|T\d|S\d)$/;
 const ORIGENES = (process.env.ORIGENES || 'https://fabig76.github.io').split(',').map(s => s.trim()).filter(Boolean);
 const SESSION_DAYS = 30;
-fs.mkdirSync(PHOTOS, { recursive: true }); fs.mkdirSync(AUDIOS, { recursive: true });
+fs.mkdirSync(PHOTOS, { recursive: true }); fs.mkdirSync(AUDIOS, { recursive: true }); fs.mkdirSync(APORTES, { recursive: true });
 
 const readJSON = (f, def) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return def; } };
 const writeJSON = (f, obj) => { const tmp = f + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(obj), { mode: 0o600 }); fs.renameSync(tmp, f); };
@@ -88,10 +91,36 @@ function version(id, cur, rec, user) {
 }
 function audit(o) { fs.appendFile(F.audit, JSON.stringify({ at: Date.now(), ...o }) + '\n', () => { }); }
 
+// ---- propietarios y sus aportes de fotos ----
+const APTOS_OK = new Set(); for (let f = 1; f <= 11; f++) for (let n = 1; n <= 12; n++) if (!(f === 1 && (n === 6 || n === 8))) APTOS_OK.add(String(f * 100 + n));
+const MAIL_RE = /^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,24}$/, FOTO_RE = /^[a-z0-9]{8,40}$/, MAX_APORTES = 40, PROP_HORAS = 12;
+const normMail = v => String(v || '').trim().toLowerCase();
+let prop = readJSON(F.prop, { aptos: {} }); prop.aptos ||= {};
+let aportes = readJSON(F.aportes, { items: {} }); aportes.items ||= {};
+let psess = readJSON(F.psess, {});
+function savePsess() { const now = Date.now(); for (const k in psess) if (psess[k].exp < now) delete psess[k]; writeJSON(F.psess, psess); }
+function propOf(req) {
+  const t = (req.headers.authorization || '').replace(/^Bearer\s+/i, ''); if (!t.startsWith('p.')) return null;
+  const x = psess[sha(t)]; if (!x || x.exp < Date.now()) return null;
+  const a = prop.aptos[x.apto]; if (!a || a.activo === false) return null;
+  return x;
+}
+function setProp(apto, d, by) {
+  apto = String(apto); if (!APTOS_OK.has(apto)) throw new Error('Apartamento no válido: ' + apto);
+  const cur = prop.aptos[apto] || { correos: [], nombre: '', activo: true };
+  let correos = d.correos === undefined ? cur.correos : [...new Set((Array.isArray(d.correos) ? d.correos : String(d.correos).split(/[;,\s]+/)).map(normMail).filter(Boolean))];
+  const malo = correos.find(c => !MAIL_RE.test(c)); if (malo) throw new Error('Correo no válido: ' + malo);
+  if (correos.length > 4) throw new Error('Máximo 4 correos por apartamento');
+  const cambio = correos.join() !== (cur.correos || []).join() || (d.activo === false && cur.activo !== false);
+  prop.aptos[apto] = { correos, nombre: d.nombre === undefined ? cur.nombre : String(d.nombre || '').trim().slice(0, 120), activo: d.activo === undefined ? cur.activo !== false : !!d.activo, updatedAt: Date.now(), by };
+  if (cambio) { let n = 0; for (const k in psess) if (psess[k].apto === apto) { delete psess[k]; n++; } if (n) savePsess(); }
+}
+const aportesDe = apto => Object.values(aportes.items).filter(a => a.apto === apto);
+
 // ---- utilidades HTTP ----
 function cors(req, res) {
   const o = req.headers.origin;
-  if (o && ORIGENES.includes(o)) { res.setHeader('Access-Control-Allow-Origin', o); res.setHeader('Vary', 'Origin'); res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Range'); res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS'); res.setHeader('Access-Control-Max-Age', '86400'); }
+  if (o && ORIGENES.includes(o)) { res.setHeader('Access-Control-Allow-Origin', o); res.setHeader('Vary', 'Origin'); res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Range'); res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS'); res.setHeader('Access-Control-Max-Age', '86400'); }
 }
 function json(res, code, obj) { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); }
 function body(req, limit) { return new Promise((resolve, reject) => { const c = []; let n = 0; req.on('data', d => { n += d.length; if (n > limit) { reject(new Error('Demasiado grande')); req.destroy(); } else c.push(d); }); req.on('end', () => resolve(Buffer.concat(c))); req.on('error', reject); }); }
@@ -139,6 +168,65 @@ const server = http.createServer(async (req, res) => {
       sessions[sha(token)] = { user: name, exp: Date.now() + SESSION_DAYS * 864e5, ip, at: Date.now() }; saveSessions();
       audit({ ev: 'login', user: name, ip });
       return json(res, 200, { token, user: name, role: u.role });
+    }
+
+    // ---- propietarios: entran con apartamento + correo registrado y solo aportan fotos de su apartamento ----
+    if (p.startsWith('/api/prop/')) {
+      const ip = clientIp(req);
+      if (p === '/api/prop/login' && req.method === 'POST') {
+        let b; try { b = JSON.parse(await body(req, 4096)); } catch { return json(res, 400, { error: 'Solicitud inválida' }); }
+        const apto = String(b.apto || '').replace(/\D/g, '').slice(0, 6), correo = normMail(b.correo);
+        if (locked(ip + '|p' + apto) || locked(ip)) return json(res, 429, { error: 'Demasiados intentos. Espere 10 minutos o comuníquese con la administración.' });
+        const a = prop.aptos[apto];
+        const ok = a && a.activo !== false && correo && (a.correos || []).includes(correo);
+        if (!ok) { fail(ip + '|p' + apto); fail(ip, 40); audit({ ev: 'prop_login_fallido', apto, ip }); await new Promise(r => setTimeout(r, 600)); return json(res, 401, { error: 'El apartamento y el correo no coinciden con los registrados en la administración. Verifique que sea el correo donde recibe la cuenta de cobro o comuníquese con la administración.' }); }
+        fails.delete(ip + '|p' + apto);
+        const token = 'p.' + crypto.randomBytes(32).toString('base64url');
+        psess[sha(token)] = { apto, exp: Date.now() + PROP_HORAS * 36e5, ip, at: Date.now() }; savePsess();
+        audit({ ev: 'prop_login', apto, ip });
+        return json(res, 200, { token, apto });
+      }
+      const yo = propOf(req); if (!yo) return json(res, 401, { error: 'login' });
+      const mios = () => aportesDe(yo.apto).filter(a => a.estado !== 'retirado').sort((a, b) => a.at - b.at);
+      if (p === '/api/prop/logout' && req.method === 'POST') { const t = (req.headers.authorization || '').replace(/^Bearer\s+/i, ''); delete psess[sha(t)]; savePsess(); return json(res, 200, { ok: true }); }
+      if (p === '/api/prop/mis' && req.method === 'GET') return json(res, 200, { apto: yo.apto, max: MAX_APORTES, cerrado: !!state.config.locked, aportes: mios().map(a => ({ id: a.id, muro: a.muro, desc: a.desc, foto: a.foto, at: a.at, visto: a.estado === 'visto' || a.estado === 'descartado' })) });
+      let m = p.match(/^\/api\/prop\/fotos\/([^/]+)$/);
+      if (m) {
+        if (!FOTO_RE.test(m[1])) return json(res, 400, { error: 'id' });
+        const file = path.join(APORTES, yo.apto + '-' + m[1] + '.jpg');
+        if (req.method === 'GET') { if (!fs.existsSync(file)) return json(res, 404, { error: 'no existe' }); res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600' }); return fs.createReadStream(file).pipe(res); }
+        if (req.method === 'PUT') {
+          if (state.config.locked) return json(res, 423, { error: 'La inspección ya está cerrada: no se reciben más fotos.' });
+          if (fs.existsSync(file)) return json(res, 200, { ok: true, existed: true });
+          if (fs.readdirSync(APORTES).filter(f => f.startsWith(yo.apto + '-')).length >= MAX_APORTES + 20) return json(res, 409, { error: 'Se alcanzó el máximo de fotos para este apartamento.' });
+          const buf = await body(req, 8e6); if (buf.length < 100 || buf[0] !== 0xFF || buf[1] !== 0xD8) return json(res, 400, { error: 'El archivo no es una foto JPEG' });
+          fs.writeFileSync(file, buf, { mode: 0o600 }); return json(res, 200, { ok: true });
+        }
+      }
+      if (p === '/api/prop/aportes' && req.method === 'POST') {
+        if (state.config.locked) return json(res, 423, { error: 'La inspección ya está cerrada: no se reciben más fotos.' });
+        let b; try { b = JSON.parse(await body(req, 8192)); } catch { return json(res, 400, { error: 'Solicitud inválida' }); }
+        const foto = String(b.foto || ''), muro = String(b.muro || ''), desc = String(b.desc || '').trim().slice(0, 500), nombre = String(b.nombre || '').trim().slice(0, 100), tel = String(b.tel || '').replace(/[^0-9+ ]/g, '').slice(0, 20);
+        if (!FOTO_RE.test(foto) || !fs.existsSync(path.join(APORTES, yo.apto + '-' + foto + '.jpg'))) return json(res, 400, { error: 'La foto no llegó al servidor. Intente de nuevo.' });
+        if (!['pasillo', 'fachada'].includes(muro)) return json(res, 400, { error: 'Indique de cuál muro es la foto.' });
+        if (desc.length < 5) return json(res, 400, { error: 'Escriba una descripción breve de lo que muestra la foto.' });
+        if (nombre.length < 3) return json(res, 400, { error: 'Escriba su nombre.' });
+        if (b.autoriza !== true) return json(res, 400, { error: 'Debe autorizar el uso de las fotos para la reclamación.' });
+        if (Object.values(aportes.items).some(a => a.apto === yo.apto && a.foto === foto)) return json(res, 200, { ok: true, existed: true });
+        if (mios().length >= MAX_APORTES) return json(res, 409, { error: `Este apartamento ya tiene ${MAX_APORTES} fotos, que es el máximo. Retire alguna para enviar otra.` });
+        const id = 'ap' + crypto.randomBytes(8).toString('hex'), tomada = +b.tomada > 1e12 && +b.tomada < Date.now() + 864e5 ? +b.tomada : null;
+        aportes.items[id] = { id, apto: yo.apto, muro, desc, foto, nombre, tel, autoriza: true, at: Date.now(), tomada, estado: 'nuevo', ip };
+        writeJSON(F.aportes, aportes); audit({ ev: 'aporte', apto: yo.apto, id, muro });
+        return json(res, 200, { ok: true, id });
+      }
+      m = p.match(/^\/api\/prop\/aportes\/([a-z0-9]+)$/);
+      if (m && req.method === 'DELETE') {
+        const a = aportes.items[m[1]]; if (!a || a.apto !== yo.apto || a.estado === 'retirado') return json(res, 404, { error: 'no existe' });
+        if (a.estado !== 'nuevo') return json(res, 409, { error: 'El ingeniero ya revisó esta foto: no se puede retirar.' });
+        a.estado = 'retirado'; a.retiradoAt = Date.now(); writeJSON(F.aportes, aportes); audit({ ev: 'aporte_retirado', apto: yo.apto, id: a.id });
+        return json(res, 200, { ok: true });
+      }
+      return json(res, 404, { error: 'no encontrado' });
     }
 
     // ---- requiere sesión ----
@@ -200,8 +288,33 @@ const server = http.createServer(async (req, res) => {
         if (req.method === 'PUT') { if (lockedAll) return json(res, 423, { error: 'Inspección cerrada' }); if (fs.existsSync(file)) return json(res, 200, { ok: true, existed: true }); const ct = String(req.headers['content-type'] || '').split(';')[0]; if (!/^audio\/[a-z0-9.+-]+$/.test(ct)) return json(res, 400, { error: 'No es un audio' }); fs.writeFileSync(file, await body(req, 8e6)); fs.writeFileSync(file + '.tipo', ct); audit({ ev: 'audio', user: me.user, id }); return json(res, 200, { ok: true }); }
         if (req.method === 'GET') { if (!fs.existsSync(file)) return json(res, 404, { error: 'no existe' }); let ct = 'audio/webm'; try { ct = fs.readFileSync(file + '.tipo', 'utf8'); } catch { } res.writeHead(200, { 'Content-Type': ct, 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' }); return fs.createReadStream(file).pipe(res); }
       }
+      // ---- aportes de propietarios: los ven el ingeniero y el administrador ----
+      if (p.startsWith('/api/aportes')) {
+        if (!(isAdmin || me.role === 'inspector')) return json(res, 403, { error: 'Solo el ingeniero y la administración ven las fotos de propietarios' });
+        if (p === '/api/aportes' && req.method === 'GET') return json(res, 200, { now: Date.now(), items: Object.values(aportes.items).filter(a => a.estado !== 'retirado').map(({ ip, ...a }) => a), registrados: Object.keys(prop.aptos).filter(k => (prop.aptos[k].correos || []).length && prop.aptos[k].activo !== false).length });
+        m = p.match(/^\/api\/aportes\/foto\/(\d{3,4})\/([a-z0-9]{8,40})$/);
+        if (m && req.method === 'GET') { const file = path.join(APORTES, m[1] + '-' + m[2] + '.jpg'); if (!fs.existsSync(file)) return json(res, 404, { error: 'no existe' }); res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=31536000, immutable' }); return fs.createReadStream(file).pipe(res); }
+        m = p.match(/^\/api\/aportes\/([a-z0-9]+)$/);
+        if (m && req.method === 'PUT') {
+          const a = aportes.items[m[1]]; if (!a || a.estado === 'retirado') return json(res, 404, { error: 'no existe' });
+          const d = JSON.parse(await body(req, 4096)); if (!['nuevo', 'visto', 'descartado'].includes(d.estado)) return json(res, 400, { error: 'estado' });
+          a.estado = d.estado; a.vistoPor = me.user; a.vistoAt = Date.now(); if (d.nota !== undefined) a.nota = String(d.nota || '').slice(0, 300);
+          writeJSON(F.aportes, aportes); audit({ ev: 'aporte_' + d.estado, user: me.user, id: a.id, apto: a.apto });
+          return json(res, 200, { ok: true });
+        }
+        return json(res, 404, { error: 'no encontrado' });
+      }
       // ---- solo administrador ----
       if (!isAdmin) return json(res, 403, { error: 'Solo el administrador' });
+      if (p === '/api/propietarios' && req.method === 'GET') { const n = {}; for (const a of Object.values(aportes.items)) if (a.estado !== 'retirado') n[a.apto] = (n[a.apto] || 0) + 1; return json(res, 200, { aptos: prop.aptos, fotos: n }); }
+      if (p === '/api/propietarios/importar' && req.method === 'POST') {
+        const d = JSON.parse(await body(req, 5e5)); let ok = 0; const errores = [];
+        for (const f of (Array.isArray(d.filas) ? d.filas : []).slice(0, 400)) { try { setProp(String(f.apto || '').trim(), { correos: f.correos, nombre: f.nombre }, me.user); ok++; } catch (e) { errores.push(`${f.apto}: ${e.message}`); } }
+        writeJSON(F.prop, prop); audit({ ev: 'propietarios_importados', user: me.user, ok, errores: errores.length });
+        return json(res, 200, { ok, errores });
+      }
+      m = p.match(/^\/api\/propietarios\/(\d{3,4})$/);
+      if (m && req.method === 'PUT') { const d = JSON.parse(await body(req, 4096)); try { setProp(m[1], d, me.user); } catch (e) { return json(res, 400, { error: e.message }); } writeJSON(F.prop, prop); audit({ ev: 'propietario_editado', user: me.user, apto: m[1], activo: prop.aptos[m[1]].activo }); return json(res, 200, { ok: true, ...prop.aptos[m[1]] }); }
       if (p === '/api/config' && req.method === 'PUT') { const d = JSON.parse(await body(req, 2e5));
         if ('locked' in d) { Object.assign(state.config, { locked: !!d.locked, lockedAt: d.locked ? Date.now() : null, lockedBy: me.user }); audit({ ev: d.locked ? 'cerrar' : 'reabrir', user: me.user }); }
         if (Array.isArray(d.fachadas)) {
@@ -228,7 +341,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/auditoria') { let txt = ''; try { txt = fs.readFileSync(F.audit, 'utf8'); } catch { } const lines = txt.trim().split('\n').filter(Boolean).slice(-500).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); return json(res, 200, lines); }
       m = p.match(/^\/api\/versiones\/([^/]+)$/);
       if (m) { let txt = ''; try { txt = fs.readFileSync(F.versions, 'utf8'); } catch { } const out = []; for (const l of txt.split('\n')) { if (!l || !l.includes('"item":"' + m[1] + '"')) continue; try { const v = JSON.parse(l); if (v.item === m[1]) out.push(v); } catch { } } return json(res, 200, out.slice(-200)); }
-      if (p === '/api/respaldo') return json(res, 200, { app: 'koa-inspeccion', version: 2, exportedAt: Date.now(), ...state });
+      if (p === '/api/respaldo') return json(res, 200, { app: 'koa-inspeccion', version: 2, exportedAt: Date.now(), ...state, propietarios: prop, aportes });
       return json(res, 404, { error: 'no encontrado' });
     }
 

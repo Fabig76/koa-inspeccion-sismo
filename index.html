@@ -282,6 +282,22 @@ h2,h3,h4{letter-spacing:-.3px}
 .issues b{display:block;margin-bottom:4px}
 .issues ul{margin:0;padding-left:18px}
 .okbox{border-radius:14px;padding:12px 14px;font-size:13.5px;background:rgba(52,199,89,.13);border:1px solid rgba(52,199,89,.4);color:#1c6b33;font-weight:600}
+#prop{position:fixed;inset:0;z-index:150;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px}
+#prop .pwrap{max-width:680px;margin:0 auto;display:grid;gap:14px}
+#prop .phead{display:flex;align-items:center;gap:12px;padding:6px 2px}
+#prop .phead .logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#0a84ff,#5e5ce6);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;flex:none}
+#prop .phead b{display:block;font-size:16px}#prop .phead small{display:block;font-size:12.5px;opacity:.7}
+#prop .walltabs small{display:block;font-size:11.5px;opacity:.75;font-weight:400;line-height:1.3;margin-top:2px}
+#prop .walltabs button.on{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
+.plist{display:grid;gap:8px}
+.pit{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:start;background:rgba(127,127,127,.08);border-radius:12px;padding:8px}
+.pit img{width:96px;height:72px;object-fit:cover;border-radius:8px;cursor:zoom-in;background:rgba(127,127,127,.2)}
+.pit p{margin:0 0 3px;font-size:13px;line-height:1.35}.pit small{display:block;font-size:11.5px;opacity:.72;margin-bottom:3px}
+.pit .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.pit.off{opacity:.5}
+.apbox{border:1px dashed rgba(127,127,127,.5);border-radius:14px;padding:12px 14px;margin:0 0 16px}
+.apt{position:relative}.apt .apn{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#ff9f0a;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.apt .apn.ok{background:#8e8e93}
+@media(max-width:520px){#prop .walltabs{grid-template-columns:1fr}}
 .walltabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 16px}
 .walltabs button{border:2px solid transparent;background:rgba(255,255,255,.7);border-radius:14px;padding:12px 14px;text-align:left;display:flex;align-items:center;gap:10px}
 .walltabs button b{display:block;font-size:14px}.walltabs button small{color:var(--muted);font-size:12px}
@@ -1863,10 +1879,11 @@ function vAptos() {
       <div class="k"><span class="sw" style="background:#0a84ff"></span><div><b>1 · Muro hacia el pasillo</b><p>${WALLS.pasillo.d}</p></div></div>
       <div class="k"><span class="sw" style="background:#ff9f0a"></span><div><b>2 · Muro de fachada</b><p>${WALLS.fachada.d}</p></div></div>
       <div class="muted" style="font-size:12.5px">Avance: <strong>${s.done}/${s.total}</strong> muros · ${s.con} con daño · ${s.noacc} sin acceso. En cada tarjeta, la barra izquierda es el muro del pasillo y la derecha el de fachada.</div>
+      <div class="muted" style="font-size:12.5px" id="apResumen"></div>
     </div>
   </div>
   <div class="filters">
-    <div class="seg" id="aptSeg">${[['todos', 'Todos'], ['pendientes', 'Pendientes'], ['dano', 'Con daño'], ['acceso', 'Sin acceso']].map(([k, n]) => `<button class="${aptFilter === k ? 'on' : ''}" data-f="${k}">${n}</button>`).join('')}</div>
+    <div class="seg" id="aptSeg">${[['todos', 'Todos'], ['pendientes', 'Pendientes'], ['dano', 'Con daño'], ['acceso', 'Sin acceso'], ...(veAportes() ? [['prop', 'Con fotos del propietario']] : [])].map(([k, n]) => `<button class="${aptFilter === k ? 'on' : ''}" data-f="${k}">${n}</button>`).join('')}</div>
     <input class="search" id="aptQ" placeholder="Buscar apartamento (ej. 503)" value="${esc(aptQuery)}" inputmode="numeric">
   </div>
   <div class="sec glass" style="padding:8px 0">${floors.join('')}</div>${LEGEND}`;
@@ -1874,6 +1891,7 @@ function vAptos() {
   $('#aptQ').oninput = e => { aptQuery = e.target.value.trim(); applyAptFilter(); };
   applyAptFilter();
   aptScene($('#apt3d'));
+  marcaAportes(); loadAportes().then(ch => { if (ch && current === 'aptos') { marcaAportes(); applyAptFilter(); } });
 }
 function applyAptFilter() {
   $$('.apt[data-apt]').forEach(el => {
@@ -1882,6 +1900,7 @@ function applyAptFilter() {
     if (aptFilter === 'pendientes') dim = ids.every(isDone);
     if (aptFilter === 'dano') dim = !ids.some(id => recs[id]?.status === 'con_dano');
     if (aptFilter === 'acceso') dim = !ids.map(itemState).includes('no_acceso');
+    if (aptFilter === 'prop') dim = !aportesDe(a).length;
     if (aptQuery && !a.includes(aptQuery)) dim = true;
     el.classList.toggle('dim', dim);
   });
@@ -1940,7 +1959,8 @@ function openApt(a, wall = 'pasillo') {
   if (!profileGate(() => openApt(a, wall))) return;
   const id = `a${a}-${wall}`;
   openSheet(`Apartamento ${a}`, `Piso ${aptFloor(a)} · Inspección de los 2 muros que lindan con áreas comunes`,
-    `<div id="aptCanvas" class="canvas3d"></div><div class="walltabs" id="wallTabs"></div><div id="edBody"></div>`, footHTML());
+    `<div id="aptCanvas" class="canvas3d"></div><div class="walltabs" id="wallTabs"></div><div id="apBox"></div><div id="edBody"></div>`, footHTML());
+  bindAportes($('#apBox'), a);
   ed = { id, apt: a, wall, draft: clone(recs[id] || blankRec()) };
   aptScene($('#aptCanvas'), wall).then(s => { if (ed) ed.scene = s; });
   renderWallTabs(); renderEditor();
@@ -2189,7 +2209,7 @@ function vAdmin() {
     <div class="rep-actions">${config.locked ? '<button class="btn" id="unlock">Reabrir inspección</button>' : '<button class="btn danger" id="lock">Cerrar inspección (solo lectura para inspectores)</button>'}</div>
     ${Plat.rest ? '' : Plat.local ? `<p class="muted" style="font-size:12.5px;margin-bottom:0"><b>Modo sin servidor:</b> la información de cada usuario queda en su propio dispositivo. El ingeniero le entrega la información con <b>Descargar respaldo</b> (Mi perfil) y usted la carga aquí con <b>Cargar respaldo</b>. El cierre de la inspección solo aplica en este equipo hasta que el portal tenga servidor.</p>` : `<p class="muted" style="font-size:12.5px;margin-bottom:0">Para dar o quitar acceso a un inspector use <b>Compartir</b> (arriba a la derecha en claude.ai): invítelo por correo como <b>Editor</b>. Al quitarlo, deja de ver y escribir de inmediato.</p>`}
   </div>
-  ${Plat.rest ? respaldoHTML() + usersPanelHTML() + fachPanelHTML() : ''}
+  ${Plat.rest ? respaldoHTML() + usersPanelHTML() + propPanelHTML() + fachPanelHTML() : ''}
   <div class="card glass" style="margin-bottom:16px"><h3 style="margin-top:0">Inspectores</h3>
     ${insp.length ? `<table style="width:100%;border-collapse:collapse;font-size:13px">${['Nombre', 'Profesión', 'Matrícula', 'Elementos registrados', 'Último registro'].map(h => `<th style="text-align:left;padding:6px;border-bottom:1px solid var(--hair)">${h}</th>`).join('')}${insp.map(p => `<tr><td style="padding:6px">${esc(p.nombre)}${p.uid === Plat.uid ? ' <span class="role owner">yo</span>' : ''}</td><td style="padding:6px">${esc(p.profesion)}</td><td style="padding:6px">${esc(p.matricula)}</td><td style="padding:6px">${p.n}</td><td style="padding:6px">${p.last ? fdt(p.last) : '—'}</td></tr>`).join('')}</table>` : '<p class="muted" style="font-size:13px">Ningún inspector ha registrado su perfil todavía.</p>'}
   </div>
@@ -2204,7 +2224,7 @@ function vAdmin() {
   $('#lock')?.addEventListener('click', async () => { if (!await ask('Cerrar inspección', 'Los inspectores pasarán a solo lectura. Podrá reabrirla cuando quiera.', { ok: 'Cerrar inspección', danger: true })) return; await setLock({ locked: true, lockedAt: Date.now(), lockedBy: Plat.uid }); toast('Inspección cerrada'); });
   $('#unlock')?.addEventListener('click', async () => { await setLock({ locked: false, lockedAt: null, lockedBy: Plat.uid }); toast('Inspección reabierta'); });
   $('#impJson')?.addEventListener('change', e => e.target.files[0] && importLocalBackup(e.target.files[0]));
-  if (Plat.rest) { bindUsersPanel(); bindFachPanel(); }
+  if (Plat.rest) { bindUsersPanel(); bindFachPanel(); bindPropPanel(); }
   $('#expJson').onclick = () => Plat.local ? exportLocalBackup() : Plat.rest ? Rest.respaldo().then(d => dl(`KOA-respaldo-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(d, null, 1))) : dl(`KOA-respaldo-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ app: 'koa-inspeccion', version: 2, exportedAt: Date.now(), config, profiles, recs }, null, 1));
   $('#csvQ2').onclick = csvQuantities; $('#csvD2').onclick = csvDetail;
 }
@@ -2527,7 +2547,7 @@ function serverGate(health) {
     <div class="f" style="text-align:left;margin-bottom:14px"><label for="gP">Contraseña</label><input id="gP" name="password" type="password" autocomplete="current-password" required></div>
     <button class="btn primary" id="gB" type="submit" style="width:100%;justify-content:center;padding:12px">Iniciar sesión</button>
     <div class="err" id="gE" role="alert" style="min-height:20px;color:var(--red);font-size:13px;margin-top:12px"></div>
-    <div class="foot">Sismo del 10 de agosto de 2026 · Armenia, Quindío</div></form>`;
+    <div class="foot">Sismo del 10 de agosto de 2026 · Armenia, Quindío<br><a href="${esc(propLink())}" style="color:inherit">Soy propietario: enviar fotos de mi apartamento</a></div></form>`;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) $('#gU')?.focus(); }, 50);
   return new Promise(resolve => {
     $('#gateForm').onsubmit = async ev => {
@@ -2564,10 +2584,201 @@ function gateScreen(title, msg) {
   const g = $('#gate'); g.hidden = false;
   g.innerHTML = `<div class="lcard"><div class="logo">K</div><h1>${esc(title)}</h1><p>${msg}</p><div class="foot">Edificio KOA Apartamentos · Sismo del 10 de agosto de 2026 · Armenia, Quindío</div></div>`;
 }
+// ---------- Propietarios: aporte de fotos de los dos muros de su apartamento ----------
+// El propietario entra con su apartamento y el correo registrado en la administración. Solo puede enviar fotos de su
+// apartamento y ver las que ya envió; no ve el portal, ni otros apartamentos, ni el informe. No califica nada.
+const PropRest = {
+  token: '',
+  init() { try { this.token = localStorage.getItem('koa_ptok') || ''; } catch { } },
+  set(t) { this.token = t || ''; try { t ? localStorage.setItem('koa_ptok', t) : localStorage.removeItem('koa_ptok'); } catch { } },
+  async req(method, p, data, raw) {
+    const h = { Authorization: 'Bearer ' + this.token }; let b = data;
+    if (data !== undefined && !raw) { h['Content-Type'] = 'application/json'; b = JSON.stringify(data); }
+    const r = await fetch(Rest.url(p), { method, headers: h, body: b, cache: 'no-store' });
+    if (r.status === 401 && p !== 'api/prop/login') { const e = new Error('login'); e.code = 'login'; throw e; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'No se pudo completar la operación. Revise su conexión e intente de nuevo.');
+    return j;
+  },
+  async blobURL(p) { const r = await fetch(Rest.url(p), { headers: { Authorization: 'Bearer ' + this.token } }); if (!r.ok) throw 0; return URL.createObjectURL(await r.blob()); },
+};
+const propLink = () => location.origin + location.pathname + '?propietarios';
+const wantsProp = () => /[?&#]propietarios?\b/i.test(location.search + location.hash);
+function propGate(msg) {
+  document.body.classList.add('locked');
+  const g = $('#gate'); g.hidden = false;
+  g.innerHTML = `<form class="lcard" id="pForm" autocomplete="on" style="text-align:center"><div class="logo">K</div><h1>Fotos de su apartamento</h1><p>Edificio KOA Apartamentos<br>Si usted es propietario o residente, aquí puede enviar las fotos de los muros de su apartamento para la inspección posterior al sismo.</p>
+    <div class="f" style="text-align:left;margin-bottom:12px"><label for="pA">Número de apartamento</label><input id="pA" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Ej. 704" required></div>
+    <div class="f" style="text-align:left;margin-bottom:14px"><label for="pC">Correo donde recibe la cuenta de cobro de la administración</label><input id="pC" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="correo@ejemplo.com" required></div>
+    <button class="btn primary" id="pB" type="submit" style="width:100%;justify-content:center;padding:12px">Entrar</button>
+    <div class="err" id="pE" role="alert" style="min-height:20px;color:var(--red);font-size:13px;margin-top:12px">${esc(msg || '')}</div>
+    <div class="foot">¿Su correo cambió o no puede entrar? Comuníquese con la administración.<br><a href="${esc(location.origin + location.pathname)}" style="color:inherit">Soy del equipo de inspección</a></div></form>`;
+  return new Promise(resolve => {
+    $('#pForm').onsubmit = async ev => {
+      ev.preventDefault(); const e = $('#pE'), b = $('#pB'); e.textContent = ''; b.disabled = true; b.textContent = 'Verificando…';
+      try { const j = await PropRest.req('POST', 'api/prop/login', { apto: $('#pA').value.trim(), correo: $('#pC').value.trim() }); PropRest.set(j.token); g.hidden = true; resolve(j.apto); }
+      catch (err) { e.textContent = err.message; }
+      b.disabled = false; b.textContent = 'Entrar';
+    };
+  });
+}
+async function propApp() {
+  PropRest.init();
+  let st = null;
+  if (PropRest.token) { try { st = await PropRest.req('GET', 'api/prop/mis'); } catch { PropRest.set(''); } }
+  if (!st) { await propGate(); st = await PropRest.req('GET', 'api/prop/mis'); }
+  $('#gate').hidden = true; document.body.classList.add('locked');
+  const root = document.createElement('div'); root.id = 'prop'; document.body.appendChild(root);
+  let muro = '', files = [], scene = null, busy = false;
+  let quien = {}; try { quien = JSON.parse(localStorage.getItem('koa_pquien') || '{}'); } catch { }
+  const salir = async () => { try { await PropRest.req('POST', 'api/prop/logout'); } catch { } PropRest.set(''); location.href = propLink(); };
+  const caduco = e => { if (e.code === 'login') { PropRest.set(''); location.href = propLink(); return true; } return false; };
+  root.innerHTML = `<div class="pwrap">
+    <header class="phead"><div class="logo">K</div><div style="flex:1"><b>Edificio KOA · Apartamento ${esc(st.apto)}</b><small>Fotos para la inspección posterior al sismo</small></div><button class="btn small" id="pOut">Salir</button></header>
+    <div class="card glass"><h3 style="margin-top:0">¿Qué necesitamos de usted?</h3>
+      <p style="margin:0 0 6px">Fotos de <b>solo dos muros</b> de su apartamento, vistos desde adentro: el que da al <b>pasillo</b> del edificio y el de la <b>fachada</b> (el de las ventanas y el balcón). Si tienen fisuras, grietas o desprendimientos, tome una foto general del muro y otra de cerca de cada daño. Si están bien, una foto general de cada uno es suficiente.</p>
+      <p class="muted" style="font-size:12.5px;margin:0">Usted no califica nada: el ingeniero revisa las fotos. Los demás muros del apartamento no hacen parte de esta inspección.</p></div>
+    <div class="card glass"><h3 style="margin-top:0">1 · Elija de cuál muro son las fotos</h3>
+      <div id="pCanvas" class="canvas3d" style="height:260px"></div>
+      <div class="walltabs" id="pWalls">${Object.entries(WALLS).map(([w, W]) => `<button type="button" style="--c:${W.c}" data-wall="${w}"><span class="sw" style="background:${W.c}"></span><span style="flex:1"><b>${w === 'pasillo' ? '1' : '2'} · ${W.n}</b><small>${esc(W.d)}</small></span></button>`).join('')}</div></div>
+    <div class="card glass" id="pFormCard"></div>
+    <div class="card glass" id="pList"></div>
+    <p class="muted" style="font-size:12px;text-align:center;margin:4px 0 30px">Sus fotos solo las ven la administración y el ingeniero de la inspección.</p></div>`;
+  $('#pOut').onclick = salir;
+  aptScene($('#pCanvas')).then(s => { scene = s; });
+  const form = () => {
+    const c = $('#pFormCard');
+    if (st.cerrado) { c.innerHTML = '<h3 style="margin-top:0">2 · Envíe las fotos</h3><p class="muted" style="margin:0">La inspección ya fue cerrada por la administración: no se reciben más fotos.</p>'; return; }
+    if (!muro) { c.innerHTML = '<h3 style="margin-top:0">2 · Envíe las fotos</h3><p class="muted" style="margin:0">Primero toque arriba el muro del que va a enviar fotos.</p>'; return; }
+    const W = WALLS[muro], quedan = st.max - st.aportes.length;
+    c.innerHTML = `<h3 style="margin-top:0">2 · Fotos del <span style="color:${W.c}">${esc(W.n.toLowerCase())}</span></h3>
+      <div class="photos" id="pPrev">${files.map((f, i) => `<div class="ph"><span class="num">${i + 1}</span><img src="${f.url}" alt="Foto"><button class="x" type="button" data-rm="${i}">×</button></div>`).join('')}
+        ${files.length < Math.min(12, quedan) ? `<label class="addph">${IC.cam}<span>Cámara</span><input type="file" accept="image/*" capture="environment" id="pCam"></label><label class="addph">${IC.gal}<span>Galería</span><input type="file" accept="image/*" multiple id="pGal"></label>` : ''}</div>
+      <p class="muted" style="font-size:12px;margin:6px 0 12px">${quedan > 0 ? `Puede enviar hasta 12 fotos cada vez. A este apartamento le quedan ${quedan} de ${st.max}.` : 'Este apartamento ya llegó al máximo de fotos. Retire alguna de la lista de abajo para enviar otra.'}</p>
+      <div class="f" style="margin-bottom:10px"><label for="pD">¿Qué muestran estas fotos? <em>*</em></label><textarea id="pD" rows="3" maxlength="500" placeholder="Ej.: fisura diagonal junto a la ventana de la sala, de unos 80 cm">${esc(form.desc || '')}</textarea></div>
+      <div class="grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px"><div class="f"><label for="pN">Su nombre <em>*</em></label><input id="pN" autocomplete="name" maxlength="100" value="${esc(quien.nombre || '')}"></div><div class="f"><label for="pT">Su teléfono</label><input id="pT" inputmode="tel" autocomplete="tel" maxlength="20" value="${esc(quien.tel || '')}"></div></div>
+      <label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;margin-bottom:14px"><input type="checkbox" id="pOk" style="width:20px;height:20px;flex:none;margin-top:1px" ${quien.ok ? 'checked' : ''}><span>Autorizo a la administración del Edificio KOA a usar estas fotos y mis datos de contacto para la inspección y la reclamación ante la aseguradora.</span></label>
+      <button class="btn primary" id="pSend" type="button" style="width:100%;justify-content:center;padding:13px" ${busy ? 'disabled' : ''}>${busy ? 'Enviando…' : `Enviar ${files.length || ''} foto${files.length === 1 ? '' : 's'}`}</button>
+      <div id="pMsg" role="alert" style="min-height:20px;color:var(--red);font-size:13px;margin-top:10px"></div>`;
+    const add = fl => { const max = Math.min(12, quedan); for (const f of fl) { if (files.length >= max) { toast(`Máximo ${max} fotos en este envío`); break; } if (!/^image\//.test(f.type)) continue; files.push({ f, url: URL.createObjectURL(f) }); } form.desc = $('#pD').value; form(); };
+    if ($('#pCam')) { $('#pCam').onchange = e => add(e.target.files); $('#pGal').onchange = e => add(e.target.files); }
+    $('#pPrev').onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; URL.revokeObjectURL(files[+b.dataset.rm].url); files.splice(+b.dataset.rm, 1); form.desc = $('#pD').value; form(); };
+    $('#pSend').onclick = enviar;
+  };
+  const enviar = async () => {
+    const m = $('#pMsg'), desc = $('#pD').value.trim(), nombre = $('#pN').value.trim(), tel = $('#pT').value.trim();
+    if (!files.length) return m.textContent = 'Agregue al menos una foto con Cámara o Galería.';
+    if (desc.length < 5) return m.textContent = 'Escriba una descripción breve de lo que muestran las fotos.';
+    if (nombre.length < 3) return m.textContent = 'Escriba su nombre.';
+    if (!$('#pOk').checked) return m.textContent = 'Marque la casilla de autorización para poder enviar.';
+    quien = { nombre, tel, ok: true }; try { localStorage.setItem('koa_pquien', JSON.stringify(quien)); } catch { }
+    busy = true; form.desc = desc; form(); let ok = 0, total = files.length;
+    try {
+      while (files.length) {
+        $('#pSend').textContent = `Enviando foto ${ok + 1} de ${total}…`;
+        const x = files[0], blob = await compressPhoto(x.f, null, 1800, .8), id = uid().slice(0, 24).toLowerCase();
+        await PropRest.req('PUT', 'api/prop/fotos/' + id, blob, true);
+        await PropRest.req('POST', 'api/prop/aportes', { foto: id, muro, desc, nombre, tel, autoriza: true, tomada: x.f.lastModified || null });
+        URL.revokeObjectURL(x.url); files.shift(); ok++;
+      }
+      form.desc = ''; toast(`Gracias: ${ok} foto${ok === 1 ? '' : 's'} recibida${ok === 1 ? '' : 's'}`);
+    } catch (e) { if (caduco(e)) return; busy = false; form(); $('#pMsg').textContent = (ok ? `Se enviaron ${ok} de ${total}. ` : '') + (e.message || 'No se pudo enviar. Revise su conexión e intente de nuevo.'); await cargar(); return; }
+    busy = false; await cargar(); form();
+  };
+  const lista = () => {
+    const c = $('#pList'), n = st.aportes.length;
+    c.innerHTML = `<h3 style="margin-top:0">Fotos enviadas (${n} de ${st.max})</h3>` + (n ? Object.entries(WALLS).map(([w, W]) => { const l = st.aportes.filter(a => a.muro === w); return l.length ? `<h4 style="margin:12px 0 6px;color:${W.c}">${esc(W.n)} · ${l.length}</h4><div class="plist">${l.map(a => `<div class="pit"><img data-pph="${esc(a.foto)}" alt="Foto enviada"><div><p>${esc(a.desc)}</p><small>${fdt(a.at)} · ${a.visto ? 'Vista por el ingeniero' : 'Recibida'}</small>${a.visto || st.cerrado ? '' : `<button class="btn small" type="button" data-del="${a.id}">Retirar</button>`}</div></div>`).join('')}</div>` : ''; }).join('') : '<p class="muted" style="margin:0">Todavía no ha enviado fotos.</p>');
+    $$('img[data-pph]', c).forEach(async im => { try { im.src = await PropRest.blobURL('api/prop/fotos/' + im.dataset.pph); } catch { im.alt = 'No disponible'; } });
+    c.onclick = async e => { const im = e.target.closest('img[data-pph]'); if (im && im.src) return lightbox(im.src); const b = e.target.closest('[data-del]'); if (!b) return; if (!await ask('Retirar la foto', 'La foto dejará de estar disponible para el ingeniero. ¿Retirarla?', { ok: 'Retirar' })) return; try { await PropRest.req('DELETE', 'api/prop/aportes/' + b.dataset.del); await cargar(); form(); } catch (er) { if (!caduco(er)) toast(er.message); } };
+  };
+  const cargar = async () => { try { st = await PropRest.req('GET', 'api/prop/mis'); } catch (e) { if (caduco(e)) return; } lista(); };
+  $('#pWalls').onclick = e => { const b = e.target.closest('[data-wall]'); if (!b) return; if (busy) return; muro = b.dataset.wall; $$('#pWalls button').forEach(x => x.classList.toggle('on', x === b)); scene?.setActive(muro); files.forEach(f => URL.revokeObjectURL(f.url)); files = []; form(); $('#pFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  form(); lista();
+}
+
+// ---------- Aportes de propietarios, vistos por el ingeniero y la administración ----------
+let aportes = [], aportesAt = 0, propReg = 0;
+const veAportes = () => !!Plat.rest && !Plat.viewer && !Plat.captura;
+async function loadAportes(force) {
+  if (!veAportes() || (!force && Date.now() - aportesAt < 30e3)) return false;
+  aportesAt = Date.now();
+  try { const j = await Rest.req('GET', 'api/aportes'); const antes = JSON.stringify(aportes); aportes = j.items || []; propReg = j.registrados || 0; return antes !== JSON.stringify(aportes); } catch { return false; }
+}
+const aportesDe = a => aportes.filter(x => String(x.apto) === String(a));
+function aportesHTML(a) {
+  const l = aportesDe(a); if (!veAportes()) return '';
+  if (!l.length) return `<div class="apbox"><b>Fotos del propietario</b><span class="muted" style="font-size:12.5px"> · este apartamento no ha enviado fotos.</span></div>`;
+  return `<div class="apbox"><b>Fotos del propietario (${l.length})</b><p class="muted" style="font-size:12.5px;margin:2px 0 8px">Enviadas por el propietario o residente desde su celular. Son un apoyo: no hacen parte de su registro ni cambian el avance hasta que usted registre el muro.</p>
+    ${Object.entries(WALLS).map(([w, W]) => { const g = l.filter(x => x.muro === w); return g.length ? `<h4 style="margin:10px 0 6px;color:${W.c}">${esc(W.n)} · ${g.length}</h4><div class="plist">${g.map(x => `<div class="pit ${x.estado === 'descartado' ? 'off' : ''}"><img data-aph="${esc(x.apto + '/' + x.foto)}" alt="Foto del propietario"><div><p>${esc(x.desc)}</p><small>${esc(x.nombre)}${x.tel ? ' · ' + esc(x.tel) : ''} · enviada ${fdt(x.at)}${x.tomada ? ' · archivo del ' + fdt(x.tomada) : ''}</small><small><b>${x.estado === 'nuevo' ? 'Sin revisar' : x.estado === 'visto' ? 'Vista' : 'Descartada'}</b>${x.vistoPor && x.estado !== 'nuevo' ? ' por ' + esc(nameOf(x.vistoPor)) : ''}</small><span class="acts">${x.estado !== 'visto' ? `<button class="btn small" type="button" data-apst="visto" data-apid="${x.id}">Marcar vista</button>` : ''}${x.estado !== 'descartado' ? `<button class="btn small" type="button" data-apst="descartado" data-apid="${x.id}">Descartar</button>` : `<button class="btn small" type="button" data-apst="nuevo" data-apid="${x.id}">Restaurar</button>`}</span></div></div>`).join('')}</div>` : ''; }).join('')}</div>`;
+}
+function bindAportes(box, a) {
+  if (!box) return;
+  const pinta = () => { box.innerHTML = aportesHTML(a); $$('img[data-aph]', box).forEach(async im => { try { im.src = await Rest.blobURL('api/aportes/foto/' + im.dataset.aph); } catch { im.alt = 'No disponible'; } }); };
+  pinta();
+  box.onclick = async e => { const im = e.target.closest('img[data-aph]'); if (im && im.src) return lightbox(im.src); const b = e.target.closest('[data-apst]'); if (!b) return; try { await Rest.req('PUT', 'api/aportes/' + b.dataset.apid, { estado: b.dataset.apst }); await loadAportes(true); pinta(); if (current === 'aptos') marcaAportes(); } catch (er) { toast(er.message || 'No se pudo guardar'); } };
+  loadAportes().then(ch => { if (ch && box.isConnected) pinta(); });
+}
+function marcaAportes() {
+  $$('.apt[data-apt]').forEach(el => { const l = aportesDe(el.dataset.apt), n = l.filter(x => x.estado === 'nuevo').length; let b = el.querySelector('.apn'); if (!l.length) { b?.remove(); return; } if (!b) { b = document.createElement('span'); b.className = 'apn'; el.appendChild(b); } b.textContent = n || '✓'; b.classList.toggle('ok', !n); b.title = n ? `${n} foto(s) del propietario sin revisar` : 'Fotos del propietario ya revisadas'; });
+  const r = $('#apResumen'); if (r) { const aps = new Set(aportes.map(x => x.apto)), nu = aportes.filter(x => x.estado === 'nuevo').length; r.innerHTML = veAportes() ? `Fotos de propietarios: <strong>${aportes.length}</strong> de <strong>${aps.size}</strong> apartamento(s)${nu ? ` · <strong>${nu}</strong> sin revisar` : ''}. ${propReg} apartamentos tienen correo registrado para enviar.` : ''; }
+}
+
+// ---------- Administración: correos de propietarios ----------
+let propAdm = null, propQ = '';
+function propPanelHTML() {
+  return `<div class="card glass" style="margin-bottom:16px" id="propPanel"><h3 style="margin-top:0">Propietarios: fotos de los apartamentos</h3>
+    <p class="muted" style="font-size:12.5px;margin-top:-4px">Cada propietario entra con el número de su apartamento y el correo que aparece aquí, y solo puede enviar fotos de los dos muros de su apartamento. Si alguien le avisa que su correo es otro, corríjalo en la tabla y guarde.</p>
+    <div class="f" style="margin-bottom:10px"><label>Enlace para enviar a los propietarios</label><div style="display:flex;gap:8px"><input id="propUrl" readonly value="${esc(propLink())}" style="flex:1"><button class="btn" id="propCopy" type="button">Copiar</button><button class="btn" id="propMsg" type="button">Copiar mensaje</button></div></div>
+    <details style="margin-bottom:10px"><summary style="cursor:pointer;font-weight:600;font-size:13px">Cargar o actualizar la lista de correos</summary>
+      <p class="muted" style="font-size:12.5px">Suba el archivo CSV o pegue las filas copiadas de Excel: <b>apartamento, correo, segundo correo (opcional), nombre</b>. Los apartamentos que ya estén se actualizan; los demás no se tocan.</p>
+      <input type="file" id="propFile" accept=".csv,.txt,text/csv,text/plain" style="margin-bottom:8px"><textarea id="propPaste" rows="4" placeholder="704;correo@ejemplo.com;;NOMBRE DEL PROPIETARIO" style="width:100%"></textarea>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="btn primary" id="propImp" type="button">Cargar lista</button><span id="propImpMsg" class="muted" style="font-size:12.5px"></span></div></details>
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><input class="search" id="propQ" placeholder="Buscar apartamento, correo o nombre" value="${esc(propQ)}" style="flex:1"><span id="propCount" class="muted" style="font-size:12.5px"></span></div>
+    <div id="propTbl" style="max-height:420px;overflow:auto"><p class="muted">Cargando…</p></div></div>`;
+}
+function parseProp(txt) {
+  const out = [];
+  for (const ln of String(txt || '').split(/\r?\n/)) {
+    const c = ln.split(/[;\t,]/).map(v => v.trim().replace(/^"|"$/g, '')); const apto = (c[0] || '').replace(/\D/g, ''); if (!apto) continue;
+    const correos = c.slice(1).filter(v => v.includes('@')), nombre = c.slice(1).filter(v => v && !v.includes('@')).pop() || '';
+    out.push({ apto, correos, nombre });
+  }
+  return out;
+}
+function bindPropPanel() {
+  if (!$('#propPanel')) return;
+  const todos = [...APTS];
+  const pinta = () => {
+    const A = propAdm?.aptos || {}, F = propAdm?.fotos || {}, q = propQ.toLowerCase();
+    const filas = todos.filter(a => !q || String(a).includes(q) || (A[a]?.correos || []).join(' ').includes(q) || (A[a]?.nombre || '').toLowerCase().includes(q));
+    $('#propCount').textContent = `${Object.values(A).filter(x => (x.correos || []).length).length} de ${todos.length} con correo`;
+    $('#propTbl').innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:13px"><tr>${['Apto', 'Correo(s) con los que puede entrar', 'Nombre', 'Fotos', 'Acceso', ''].map(h => `<th style="text-align:left;padding:6px;border-bottom:1px solid var(--hair);position:sticky;top:0;background:var(--bg2,#f5f5f7)">${h}</th>`).join('')}</tr>${filas.map(a => { const x = A[a] || { correos: [], nombre: '', activo: true }; return `<tr data-pa="${a}"><td style="padding:5px 6px;font-weight:700">${a}</td><td style="padding:5px 6px"><input data-pc value="${esc((x.correos || []).join('; '))}" placeholder="sin correo" style="width:100%;min-width:200px"></td><td style="padding:5px 6px"><input data-pn value="${esc(x.nombre || '')}" style="width:100%;min-width:140px"></td><td style="padding:5px 6px">${F[a] || '—'}</td><td style="padding:5px 6px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-pact ${x.activo !== false ? 'checked' : ''}>activo</label></td><td style="padding:5px 6px"><button class="btn small" type="button" data-psave>Guardar</button></td></tr>`; }).join('')}</table>`;
+  };
+  const carga = async () => { try { propAdm = await Rest.req('GET', 'api/propietarios'); pinta(); } catch (e) { $('#propTbl').innerHTML = `<p class="muted">No se pudo cargar la lista: ${esc(e.message)}</p>`; } };
+  $('#propCopy').onclick = async () => { try { await navigator.clipboard.writeText(propLink()); toast('Enlace copiado'); } catch { $('#propUrl').select(); } };
+  $('#propMsg').onclick = async () => { const t = `Edificio KOA · Inspección posterior al sismo\n\nApreciado propietario: para agilizar la inspección, le pedimos enviar fotos de dos muros de su apartamento (el que da al pasillo y el de la fachada, vistos desde adentro).\n\n1. Abra este enlace en su celular: ${propLink()}\n2. Escriba el número de su apartamento y el correo donde recibe la cuenta de cobro de la administración.\n3. Elija el muro, tome o suba las fotos y describa brevemente lo que muestran.\n\nSi no puede entrar o su correo cambió, comuníquese con la administración. Gracias por su colaboración.`; try { await navigator.clipboard.writeText(t); toast('Mensaje copiado: péguelo en WhatsApp o en el correo'); } catch { toast('No se pudo copiar'); } };
+  $('#propQ').oninput = e => { propQ = e.target.value.trim(); pinta(); };
+  $('#propFile').onchange = async e => { const f = e.target.files[0]; if (f) $('#propPaste').value = await f.text(); };
+  $('#propImp').onclick = async () => {
+    const filas = parseProp($('#propPaste').value); if (!filas.length) return $('#propImpMsg').textContent = 'No hay filas para cargar.';
+    if (!await ask('Cargar lista de correos', `Se van a registrar o actualizar ${filas.length} apartamentos. Los que no estén en la lista no cambian. ¿Continuar?`, { ok: 'Cargar' })) return;
+    try { const r = await Rest.req('POST', 'api/propietarios/importar', { filas }); $('#propImpMsg').textContent = `${r.ok} apartamentos cargados` + (r.errores.length ? ` · ${r.errores.length} con error: ${r.errores.slice(0, 5).join(' | ')}` : ''); $('#propPaste').value = ''; $('#propFile').value = ''; await carga(); } catch (e) { $('#propImpMsg').textContent = e.message; }
+  };
+  $('#propTbl').onclick = async e => { const b = e.target.closest('[data-psave]'); if (!b) return; const tr = b.closest('tr'), a = tr.dataset.pa;
+    try { const r = await Rest.req('PUT', 'api/propietarios/' + a, { correos: $('[data-pc]', tr).value, nombre: $('[data-pn]', tr).value, activo: $('[data-pact]', tr).checked }); (propAdm.aptos ||= {})[a] = r; toast(`Apartamento ${a} guardado`); $('#propCount').textContent = `${Object.values(propAdm.aptos).filter(x => (x.correos || []).length).length} de ${todos.length} con correo`; } catch (er) { toast(er.message || 'No se pudo guardar'); } };
+  carga();
+}
+
 if ('serviceWorker' in navigator && !window.claude?.use) navigator.serviceWorker.register('sw.js').catch(() => { });
 (async function init() {
   try { await DB.open(); } catch { }
   try { navigator.storage?.persist?.(); } catch { }
+  if (!window.claude?.use && wantsProp()) {
+    // Entrada de propietarios: página aparte, sin acceso al portal de inspección
+    gateScreen('Conectando…', 'Un momento, por favor.');
+    try { await propApp(); } catch (e) { gateScreen('No disponible en este momento', `No fue posible conectar con el servidor. Verifique su conexión a internet e intente de nuevo.<br><br><button class="btn primary" onclick="location.reload()">Reintentar</button>`); }
+    return;
+  }
   if (!window.claude?.use) {
     gateScreen('Conectando…', 'Buscando el servidor del portal.');
     const health = await Rest.health();

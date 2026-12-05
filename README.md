@@ -84,6 +84,15 @@ El servidor aplica estas reglas; la página solo las refleja. Una ficha de facha
 - **Modo descenso** (botón `02 ▼` sobre cada línea de apartamentos): pantalla de botones grandes para el técnico. Por cada ficha: *Sin daño* (foto), *Hay daño* (parte, daño típico, foto general, foto de detalle con regla, medidas, nota de voz) o *No se pudo revisar*.
 - El ingeniero ve las fichas levantadas en **Por clasificar** y completa severidad, atribución, reparación, cantidad y comentario.
 
+## Propietarios: fotos de los apartamentos
+
+- Dirección: la del portal con `?propietarios` al final. El propietario entra con el **número de su apartamento y el correo registrado** en la administración (sin usuario ni contraseña del portal) y solo ve una página para enviar fotos de los dos muros de su apartamento: elige el muro en el modelo 3D, sube las fotos, describe lo que muestran, deja su nombre y autoriza su uso. No califica nada y no ve el portal, otros apartamentos ni el informe.
+- **Administración → Propietarios**: carga la lista de correos (CSV o filas pegadas de Excel: apartamento; correo; segundo correo; nombre), permite corregir el correo de un apartamento o desactivar su acceso, y da el enlace y un mensaje listo para enviar. Al cambiar un correo, la sesión anterior deja de servir.
+- **El ingeniero** ve esas fotos en la ficha de cada apartamento («Fotos del propietario»), con quién las envió y cuándo, y puede marcarlas como vistas o descartarlas. La lista de apartamentos marca los que tienen fotos y permite filtrarlos.
+- Los aportes quedan **aparte de la inspección** (`data/aportes.json`, `data/aportes/`, correos en `data/propietarios.json`): no crean registros, no cambian el avance ni entran al informe. Entran en la copia de seguridad a Drive.
+- Límites: 40 fotos por apartamento, bloqueo de 10 minutos tras 5 intentos fallidos, sesión de 12 horas; con la inspección cerrada no se reciben más fotos. Los correos de los propietarios no se guardan en este repositorio.
+- Pruebas: `python3 pruebas/test_v4_propietarios.py` (después de `test_v3_servidor.py`).
+
 ## Modelo 3D de la pantalla de inicio
 
 - Muestra el edificio con sus fachadas (misma distribución de `FACH_DEF`), los colores reales (azul en franjas y muros ciegos, balcones amarillos), calles, andenes, rampas y las puertas vehiculares de los sótanos −1 (cara oriental, ejes C–D) y −2 (testero norte, ejes 7–8), tomadas de las plantas de la licencia.
