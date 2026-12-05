@@ -284,7 +284,7 @@ h2,h3,h4{letter-spacing:-.3px}
 .okbox{border-radius:14px;padding:12px 14px;font-size:13.5px;background:rgba(52,199,89,.13);border:1px solid rgba(52,199,89,.4);color:#1c6b33;font-weight:600}
 #prop{position:fixed;inset:0;z-index:150;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px}
 #prop .pwrap{max-width:680px;margin:0 auto;display:grid;gap:14px}
-#prop .phead{display:flex;align-items:center;gap:12px;padding:6px 2px}
+#prop .phead{display:flex;align-items:center;gap:12px;padding:6px 64px 6px 2px}
 #prop .phead .logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#0a84ff,#5e5ce6);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;flex:none}
 #prop .phead b{display:block;font-size:16px}#prop .phead small{display:block;font-size:12.5px;opacity:.7}
 #prop .walltabs small{display:block;font-size:11.5px;opacity:.75;font-weight:400;line-height:1.3;margin-top:2px}
@@ -298,6 +298,7 @@ h2,h3,h4{letter-spacing:-.3px}
 .apt{position:relative}.apt .apn{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#ff9f0a;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .apt .apn.ok{background:#8e8e93}
 @media(max-width:520px){#prop .walltabs{grid-template-columns:1fr}}
+#themeGate{display:none}body.locked #themeGate{display:inline-flex;position:fixed;top:14px;right:14px;z-index:400}
 .walltabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 16px}
 .walltabs button{border:2px solid transparent;background:rgba(255,255,255,.7);border-radius:14px;padding:12px 14px;text-align:left;display:flex;align-items:center;gap:10px}
 .walltabs button b{display:block;font-size:14px}.walltabs button small{color:var(--muted);font-size:12px}
@@ -1222,6 +1223,7 @@ function applyTheme() {
   const changed = (document.documentElement.dataset.theme === 'dark') !== dark;
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   $('#themeBtn').innerHTML = `${themeIcon[pref]}<span>${THEMES[pref]}</span>`;
+  const tg = $('#themeGate'); if (tg) tg.innerHTML = `${themeIcon[pref]}<span>${THEMES[pref]}</span>`;
   $('meta[name=theme-color]').content = dark ? '#14161f' : '#dfe7fb';
   return changed;
 }
@@ -1235,6 +1237,7 @@ function refresh3D() {
   render();
   if (ed?.apt && $('#aptCanvas')) { disposeScenes(s => s.sheet); aptScene($('#aptCanvas'), ed.wall).then(s => { if (ed) ed.scene = s; }); }
 }
+{ const tg = document.createElement('button'); tg.type = 'button'; tg.id = 'themeGate'; tg.className = 'btn small themebtn'; tg.title = 'Apariencia: claro u oscuro'; tg.onclick = () => $('#themeBtn').click(); document.body.appendChild(tg); }
 $('#themeBtn').onclick = () => { const order = ['auto', 'light', 'dark']; setTheme(order[(order.indexOf(themePref()) + 1) % 3]); toast('Apariencia: ' + THEMES[themePref()]); };
 mqDark.addEventListener?.('change', () => { if (themePref() === 'auto' && applyTheme()) refresh3D(); });
 applyTheme();
