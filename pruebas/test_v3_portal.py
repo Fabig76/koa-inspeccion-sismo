@@ -117,6 +117,7 @@ async def main():
         await pg.click('[data-view="admin"]'); await pg.wait_for_selector('#fachTbl')
         T('parte obligatoria desde el borrador', await pg.evaluate("__koa.issues ? __koa.issues({status:'con_dano',hallazgos:[{}]},'F1-A902').some(x=>x.includes('parte')) && !__koa.issues({status:'con_dano',hallazgos:[{}]},'p7-pasillo').some(x=>x.includes('parte')) : false"))
         T('botón grande de remate', await pg.evaluate("(()=>{__koa.go('fachadas');const r=!!document.querySelector('.dlines [data-item=\"F1-REM\"]');__koa.go('admin');return r})()"))
+        T('informe para la aseguradora', await pg.evaluate("(()=>{__koa.go('informe');const b=document.querySelector('#genAseg');if(!b)return false;b.click();const p=document.querySelector('#paper');const ok=!!p.querySelector('.as-tiles')&&p.querySelectorAll('.as-face').length===7&&!/undefined|NaN/.test(p.innerText);document.querySelector('#repClose').click();__koa.go('admin');return ok})()"))
         T('inventario v4', await pg.evaluate("__koa.ITEMS.length")==549 and await pg.evaluate("__koa.ITEMS.filter(i=>i.cell).length")==205)
         T('ids válidos y únicos', await pg.evaluate("new Set(__koa.ITEMS.map(i=>i.id)).size===__koa.ITEMS.length && __koa.ITEMS.every(i=>/^[A-Za-z0-9_.:-]{1,80}$/.test(i.id))"))
         T('aviso de respaldo', 'Respaldo en Drive' in await pg.inner_text('#view'))

@@ -2302,6 +2302,7 @@ function vInforme() {
     <div class="rep-actions">
       <select id="repScope" style="max-width:280px" title="Parte del informe">${SCOPES().map(([v, n]) => `<option value="${v}"${v === repScopeSel ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
       <button class="btn primary" id="genRep">${complete ? 'Ver informe técnico' : 'Ver borrador del informe'}</button>
+      ${Plat.viewer ? '' : '<button class="btn primary" id="genAseg" style="background:#17497c">Informe para la aseguradora</button>'}
       <button class="btn" id="csvQ">Cuadro de cantidades (CSV)</button>
       <button class="btn" id="csvD">Detalle de daños (CSV)</button>
     </div>
@@ -2311,6 +2312,7 @@ function vInforme() {
   ${q.length ? `<div class="card glass" style="margin-top:16px"><h3 style="margin-top:0">Vista previa · cuadro de cantidades</h3><div style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">${['Código', 'Actividad', 'Unidad', 'Cantidad', 'Atrib. sismo', 'Ubicaciones'].map(h => `<th style="text-align:left;padding:6px;border-bottom:1px solid var(--hair)">${h}</th>`).join('')}${q.map(r => `<tr><td style="padding:6px">${r.code}</td><td style="padding:6px">${esc(r.name)}</td><td style="padding:6px">${esc(r.unit)}</td><td style="padding:6px;text-align:right">${fmt(r.total)}</td><td style="padding:6px;text-align:right">${fmt(r.sismo)}</td><td style="padding:6px;text-align:right">${r.n}</td></tr>`).join('')}</table></div></div>` : ''}`;
   $('#repScope').onchange = e => { repScopeSel = e.target.value; };
   $('#genRep').onclick = () => buildReport(!complete, $('#repScope').value);
+  if ($('#genAseg')) $('#genAseg').onclick = () => buildReport(false, 'todo', 'aseguradora');
   $('#csvQ').onclick = csvQuantities; $('#csvD').onclick = csvDetail;
 }
 function csv(rows) { return '﻿' + rows.map(r => r.map(c => { const s = String(c ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(';')).join('\r\n'); }
@@ -2442,9 +2444,100 @@ function reportHTML(draft, scope = 'todo') {
   <div class="foot">Generado con el Portal de Inspección KOA · ${new Date().toLocaleString('es-CO')}</div>`;
 }
 const REPORT_CSS = `.plan{width:auto!important}.plan td{width:26px;height:20px;text-align:center;font-weight:700;font-size:10.5px;padding:2px!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.plan th{font-size:10px;padding:2px 5px!important;white-space:nowrap}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;margin:0;background:#fff;color:#111}.paper{max-width:900px;margin:0 auto;padding:40px 48px;font-size:12.5px;line-height:1.5;position:relative}.paper h1{font-size:24px;margin:0 0 6px}.paper h2{font-size:16px;margin:26px 0 10px;padding-bottom:6px;border-bottom:2px solid #0a84ff}.paper h3{font-size:13.5px;margin:18px 0 8px}.paper table{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:11.5px}.paper th,.paper td{border:1px solid #d6d6db;padding:5px 7px;text-align:left;vertical-align:top}.paper th{background:#f2f4f8;font-weight:700}.paper td.num,.paper th.num{text-align:right}.paper .cover{min-height:820px;display:flex;flex-direction:column;justify-content:space-between}.paper .cover .top{border-left:6px solid #0a84ff;padding-left:18px}.paper .cover .kicker{font-size:12px;color:#c2410c;font-weight:700;letter-spacing:.5px;text-transform:uppercase}.paper .cover h1{font-size:30px;line-height:1.15;margin:10px 0}.paper .watermark{position:absolute;top:220px;left:0;right:0;text-align:center;font-size:54px;font-weight:800;color:rgba(255,59,48,.12);transform:rotate(-18deg);pointer-events:none}.paper .item{border:1px solid #e1e1e6;border-radius:8px;padding:10px 12px;margin:10px 0}.paper .item table,.paper .item .ih{break-inside:avoid;break-after:avoid}.paper h3,.paper .fgen{break-after:avoid}.paper .item .ih{display:flex;justify-content:space-between;gap:10px;font-weight:700;margin-bottom:6px}.paper .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:10.5px;font-weight:700;color:#fff}.paper .rphotos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}.paper .rphotos figure{margin:0}.paper .rphotos img{width:100%;aspect-ratio:4/3;height:auto;object-fit:cover;border-radius:4px;border:1px solid #ddd}.paper .rphotos figcaption,.paper .thumbs figcaption{font-size:9.5px;color:#555;margin-top:2px}.paper .thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.paper .thumbs figure{margin:0;break-inside:avoid}.paper .thumbs img{width:100%;height:110px;object-fit:cover;border-radius:4px;border:1px solid #ddd}.paper .sign{margin-top:60px;display:grid;grid-template-columns:1fr 1fr;gap:40px}.paper .sign div{border-top:1px solid #333;padding-top:6px;font-size:11.5px}.paper .pb{break-before:page}.paper .foot{margin-top:30px;color:#888;font-size:10px;text-align:center}.fallback{width:240px;height:180px;display:grid;place-items:center;background:#eee;color:#888;font-size:11px;border-radius:4px}@media print{@page{size:letter;margin:14mm}.paper{padding:0;max-width:none}.paper tr,.paper .keep{break-inside:avoid}.paper .cover{min-height:auto;gap:60px}}`;
-async function buildReport(draft, scope = 'todo') {
+// ---------- Informe para la aseguradora: resumen gráfico de la afectación atribuida al sismo ----------
+// Sale de los mismos registros del informe técnico. Solo incluye los daños que el ingeniero atribuyó al sismo
+// (directamente o como agravamiento); los demás se omiten. No incluye precios: las cotizaciones se elaboran sobre el cuadro de cantidades.
+const esSismo = h => h.atrib === 'sismo' || h.atrib === 'agravado';
+function aseguradoraHTML() {
+  const D = [], omit = { n: 0 };
+  ITEMS.forEach(it => { const r = recs[it.id]; if (r?.status !== 'con_dano') return; (r.hallazgos || []).forEach((h, i) => { if (!esSismo(h)) { omit.n++; return; } D.push({ it, h, code: dCode(it, h, i), sev: h.severidad || '', q: num(h.cantidad), unit: h.rep === 'R99' ? (h.unidad || '') : (REP_BY[h.rep]?.unit || ''), rep: h.rep || '' }); }); });
+  const s = stats(ITEMS), pend = ITEMS.filter(it => !isDone(it.id)).length, sinCant = D.filter(d => !(d.q > 0) || !d.rep).length, sinSev = D.filter(d => !d.sev).length;
+  const draft = pend > 0 || sinCant > 0 || sinSev > 0;
+  const elems = new Set(D.map(d => d.it.id)), fotos = new Set(D.flatMap(d => d.h.fotos || []));
+  const graves = D.filter(d => d.sev === 'severo' || d.sev === 'critico').length;
+  const insp = Object.values(profiles).filter(p => p.matricula).map(p => ({ ...p, n: ITEMS.filter(it => recs[it.id]?._uid === p.uid && recs[it.id]?.status).length })).sort((a, b) => b.n - a.n), main = insp[0] || inspector || {};
+  const inspLine = p => `${esc(p.nombre || '')} · ${esc(p.profesion || '')} · Matrícula ${esc(p.matricula || '')}${p.empresa ? ' · ' + esc(p.empresa) : ''}`;
+  const dates = ITEMS.map(it => recs[it.id]?.status ? recs[it.id].updatedAt : 0).filter(t => t > 1e12), fd0 = t => new Date(t).toLocaleDateString('es-CO', { dateStyle: 'long' });
+  const SEVK = [...SEV_ORDER], sevC = k => SEV[k]?.c || '#b4b2a9', INK = '#17497c';
+  const cnt = (arr, f) => arr.reduce((m, d) => { const k = f(d); m[k] = (m[k] || 0) + 1; return m; }, {});
+  const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+  // --- gráficas (SVG estático, pensado para imprimir) ---
+  const legend = `<div class="as-leg">${SEVK.map(k => `<span><i style="background:${sevC(k)}"></i>${SEV[k].n}</span>`).join('')}${sinSev ? '<span><i style="background:#b4b2a9"></i>Sin clasificar</span>' : ''}</div>`;
+  const stacked = rows => { // rows: [etiqueta, {sev: n}]
+    const max = Math.max(1, ...rows.map(r => Object.values(r[1]).reduce((a, b) => a + b, 0))), W = 430, H = 26;
+    return `<svg viewBox="0 0 760 ${rows.length * (H + 10) + 4}" class="as-svg">${rows.map(([lb, m], i) => { let x = 200; const y = i * (H + 10) + 2, tot = Object.values(m).reduce((a, b) => a + b, 0);
+      return `<text x="192" y="${y + 18}" text-anchor="end" font-size="13" fill="#222">${esc(lb)}</text>` + [...SEVK, ''].map(k => { const n = m[k] || 0; if (!n) return ''; const w = Math.max(3, n / max * W), r = `<rect x="${x}" y="${y}" width="${w - 2}" height="${H}" rx="3" fill="${sevC(k)}"/>${w > 26 ? `<text x="${x + (w - 2) / 2}" y="${y + 18}" text-anchor="middle" font-size="12" font-weight="700" fill="${k === 'leve' ? '#222' : '#fff'}">${n}</text>` : ''}`; x += w; return r; }).join('') + `<text x="${x + 8}" y="${y + 18}" font-size="13" font-weight="700" fill="#222">${tot || '0'}${tot ? ' daño' + (tot > 1 ? 's' : '') : ''}</text>`; }).join('')}</svg>`;
+  };
+  const bars = (rows, W = 330) => { // rows: [etiqueta, valor, textoDerecha]
+    const max = Math.max(1, ...rows.map(r => r[1])), H = 22;
+    return `<svg viewBox="0 0 760 ${rows.length * (H + 9) + 4}" class="as-svg">${rows.map(([lb, v, tx], i) => { const y = i * (H + 9) + 2, w = Math.max(v ? 3 : 0, v / max * W);
+      return `<text x="292" y="${y + 16}" text-anchor="end" font-size="12.5" fill="#222">${esc(lb.length > 44 ? lb.slice(0, 43) + '…' : lb)}</text><rect x="300" y="${y}" width="${w}" height="${H}" rx="3" fill="${INK}"/><text x="${308 + w}" y="${y + 16}" font-size="12.5" font-weight="700" fill="#222">${esc(tx ?? String(v))}</text>`; }).join('')}</svg>`;
+  };
+  const heat = (rowsL, colsL, val) => { // mapa de calor: una sola tinta, de claro a oscuro, con el número en cada celda
+    const max = Math.max(1, ...rowsL.flatMap(r => colsL.map(c => val(r[0], c[0])))), cw = Math.min(110, 560 / colsL.length), ch = 26, x0 = 110;
+    const col = t => { const a = [232, 240, 250], b = [23, 73, 124]; return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`; };
+    return `<svg viewBox="0 0 760 ${rowsL.length * (ch + 2) + 34}" class="as-svg">${colsL.map((c, j) => `<text x="${x0 + j * (cw + 2) + cw / 2}" y="16" text-anchor="middle" font-size="12" font-weight="700" fill="#222">${esc(c[1])}</text>`).join('')}${rowsL.map((r, i) => { const y = 24 + i * (ch + 2);
+      return `<text x="${x0 - 8}" y="${y + 18}" text-anchor="end" font-size="12" fill="#222">${esc(r[1])}</text>` + colsL.map((c, j) => { const v = val(r[0], c[0]), t = v / max; return `<rect x="${x0 + j * (cw + 2)}" y="${y}" width="${cw}" height="${ch}" rx="3" fill="${v ? col(.15 + .85 * t) : '#f1efe8'}"/>${v ? `<text x="${x0 + j * (cw + 2) + cw / 2}" y="${y + 18}" text-anchor="middle" font-size="12.5" font-weight="700" fill="${t > .45 ? '#fff' : '#222'}">${v}</text>` : ''}`; }).join(''); }).join('')}</svg>`;
+  };
+  const sevMap = arr => cnt(arr, d => d.sev);
+  const G = Object.entries(GROUPS), FL = [[12, 'Cubierta'], ...[11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(f => [f, 'Piso ' + f]), [-1, 'Sótano −1'], [-2, 'Sótano −2'], [null, 'Varios pisos']];
+  const flOf = d => d.it.floor == null ? null : d.it.floor;
+  const tipos = Object.entries(cnt(D, d => d.h.dano || 'Sin tipo')).sort((a, b) => b[1] - a[1]), tiposTop = tipos.slice(0, 9), otros = tipos.slice(9).reduce((t, x) => t + x[1], 0);
+  // --- cantidades de obra, solo de daños atribuidos al sismo ---
+  const Q = {}; D.forEach(d => { if (!d.rep) return; const name = d.rep === 'R99' ? `Otra: ${(d.h.espec || '').split(/[.\n]/)[0].slice(0, 60)}` : REP_BY[d.rep].name, key = d.rep === 'R99' ? `R99|${name}|${d.unit}` : d.rep; const q = (Q[key] ||= { code: d.rep, name, unit: d.unit, total: 0, n: 0, cods: [], g: {} }); q.total += d.q; q.n++; q.cods.push(d.code); q.g[d.it.group] = (q.g[d.it.group] || 0) + d.q; });
+  const QL = Object.values(Q).sort((a, b) => a.code.localeCompare(b.code));
+  // --- planos de fachada pintados solo con los daños atribuidos al sismo ---
+  const real = recs, filt = {}; for (const id in real) { const r = real[id]; if (r?.status === 'con_dano') { const hs = (r.hallazgos || []).filter(esSismo); filt[id] = hs.length ? { ...r, hallazgos: hs } : { ...r, status: 'sin_dano', hallazgos: [], fotos: r.fotos?.length ? r.fotos : ['-'] }; } else filt[id] = r; }
+  let planos = ''; recs = filt; try { planos = FACH.map(f => `<div class="as-face"><h3>${esc(f.id)} · ${esc(f.nombre)} <span style="font-weight:400;color:#666">· ${esc(f.ejes || '')}</span></h3><div class="as-row"><div style="color:#333">${elevHTML(f, false)}</div><div>${keyPlan(f.id, 120, 'papel')}</div></div></div>`).join(''); } finally { recs = real; }
+  const PI = photoIndex();
+  const fila = d => `<tr><td><b>${esc(d.code)}</b></td><td>${esc(d.it.group === 'fachadas' ? d.it.secName : d.it.group === 'aptos' ? d.it.name : d.it.secName + ' · ' + d.it.name)}${d.h.parte ? '<br><span style="color:#555">' + esc(d.h.parte) + '</span>' : ''}</td><td>${esc(d.h.dano || '—')}<br><span style="color:#555">${esc(d.h.elemento || '')}</span></td><td>${d.sev ? `<span class="as-pill" style="background:${sevC(d.sev)};color:${d.sev === 'leve' ? '#222' : '#fff'}">${SEV[d.sev].n}</span>` : '—'}</td><td>${d.rep ? esc(d.rep) : '—'}</td><td class="num">${d.q > 0 ? fmt(d.q) + ' ' + esc(d.unit) : '<span style="color:#b3261e">pendiente</span>'}</td><td>${(d.h.fotos || []).length ? `<img class="as-th" data-ph="${esc(d.h.escala && d.h.fotos.includes(d.h.escala) ? d.h.escala : d.h.fotos[0])}" alt=""><br><span style="font-size:9.5px;color:#555">${d.h.fotos.map(p => PI.get(p)).filter(Boolean).join(', ')}</span>` : '—'}</td></tr>`;
+  const relacion = G.map(([g, GG]) => { const l = D.filter(d => d.it.group === g); return l.length ? `<h3>${GG.n} · ${l.length} daño${l.length > 1 ? 's' : ''}</h3><table class="as-rel"><tr><th style="width:15%">Código</th><th style="width:19%">Ubicación</th><th>Daño y elemento</th><th style="width:9%">Severidad</th><th style="width:6%">Rep.</th><th class="num" style="width:11%">Cantidad</th><th style="width:15%">Foto principal</th></tr>${l.map(fila).join('')}</table>` : ''; }).join('');
+  const tile = (n, t, sub = '') => `<div class="as-tile"><b>${n}</b><span>${t}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const html = `<style>.as-svg{width:100%;height:auto;display:block;margin:6px 0 4px}.as-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}.as-tile{border:1px solid #d3d1c7;border-radius:10px;padding:12px 14px;break-inside:avoid}.as-tile b{display:block;font-size:30px;line-height:1.05;color:#17497c}.as-tile span{display:block;font-size:12.5px;font-weight:700;margin-top:2px}.as-tile small{display:block;font-size:11px;color:#555}
+.as-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;margin:4px 0 2px}.as-leg span{display:inline-flex;align-items:center;gap:5px}.as-leg i{width:12px;height:12px;border-radius:3px;display:inline-block;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.as-fig{break-inside:avoid;margin:14px 0 18px}.as-fig h3{margin:0 0 2px}.as-fig p{margin:0 0 4px;color:#444;font-size:11.5px}.as-face{break-inside:avoid;margin-bottom:10px}.as-row{display:grid;grid-template-columns:minmax(0,1fr) 124px;gap:10px;align-items:start}.as-row .elev svg{min-width:0!important}.as-face h3{margin:0 0 4px}
+.as-pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:10.5px;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}.as-th{width:72px;height:54px;object-fit:cover;border-radius:4px;border:1px solid #ccc}.as-rel td{vertical-align:top}.as-rel tr{break-inside:avoid}
+.as-note{border-left:4px solid #17497c;background:#eef3f9;padding:8px 12px;font-size:11.5px;margin:10px 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.as-cods{font-size:10px;color:#444;word-break:break-word}svg rect{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>
+  ${draft ? '<div style="background:#b3261e;color:#fff;font-weight:700;text-align:center;padding:6px;font-size:12px;letter-spacing:1px;margin-bottom:14px;-webkit-print-color-adjust:exact;print-color-adjust:exact">VERSIÓN PRELIMINAR · LA INSPECCIÓN NO HA TERMINADO</div>' : ''}
+  <section class="cover"><div class="top"><div class="kicker">Informe de afectación para la aseguradora${draft ? ' · versión preliminar' : ''}</div>
+    <h1>${PROJECT.nombre}<br><span style="font-weight:500;font-size:22px">Daños atribuidos al sismo del 10 de agosto de 2026</span></h1><p style="font-size:14px">${PROJECT.direccion}</p></div>
+    <table style="font-size:12.5px"><tr><th style="width:32%">Objeto</th><td>Presentar, de forma resumida y gráfica, la afectación del edificio por el sismo: dónde están los daños, qué tan severos son, qué reparación requiere cada uno y en qué cantidad. Las cantidades de este informe son la base sobre la que se elaboran y se revisan las cotizaciones de reparación.</td></tr>
+    <tr><th>Evento</th><td>${PROJECT.evento}</td></tr><tr><th>Alcance</th><td>Áreas comunes, fachadas exteriores y los dos muros de cada unidad privada que lindan con áreas comunes (${s.total} elementos de inspección). Incluye únicamente los daños que el profesional responsable atribuyó al sismo, directamente o como agravamiento.</td></tr>
+    <tr><th>Profesional responsable</th><td>${inspLine(main)}</td></tr><tr><th>Periodo de inspección</th><td>${dates.length ? fd0(Math.min(...dates)) + ' a ' + fd0(Math.max(...dates)) : '—'}</td></tr>
+    <tr><th>Estado</th><td>${draft ? `<b>Preliminar.</b> ${[pend ? `${pend} elementos aún sin inspección completa` : '', sinCant ? `${sinCant} daños sin cantidad de obra` : '', sinSev ? `${sinSev} daños sin severidad` : ''].filter(Boolean).join('; ')}. Las cifras pueden cambiar.` : '<b>Definitivo.</b> Todos los elementos están inspeccionados y todos los daños cuantificados.'}</td></tr>
+    <tr><th>Fecha de emisión</th><td>${fd0(Date.now())}</td></tr></table></section>
+  <h2 class="pb">1. Resumen de la afectación</h2>
+  <div class="as-tiles">${tile(`${s.done} de ${s.total}`, 'elementos inspeccionados', pct(s.done, s.total) + ' % del edificio')}${tile(elems.size, 'elementos con daño por el sismo', pct(elems.size, s.done) + ' % de lo inspeccionado')}${tile(D.length, 'daños atribuidos al sismo', 'cada uno con código, ubicación y foto')}${tile(graves, 'daños severos o críticos', pct(graves, D.length) + ' % de los daños')}${tile(QL.length, 'actividades de reparación', 'ver cuadro de cantidades, sección 4')}${tile(fotos.size, 'fotografías de evidencia', 'numeradas, con fecha y autor')}</div>
+  <div class="as-note"><b>Cómo leer este informe.</b> Cada daño tiene un código único (por ejemplo F1‑A802‑D1: fachada 1, apartamento 802, daño 1) que permite ir de cualquier cifra o gráfica al daño concreto, a su ubicación y a su fotografía. El detalle completo de cada daño, con todas sus fotografías y el procedimiento de reparación, está en el informe técnico de inspección.</div>
+  <div class="as-fig"><h3>1.1 Daños por componente del edificio y severidad</h3><p>Cuántos daños hay en cada parte del edificio. El color indica la severidad.</p>${legend}${stacked(G.map(([g, GG]) => [GG.short === 'Aptos' ? 'Apartamentos (muros)' : GG.n, sevMap(D.filter(d => d.it.group === g))]))}</div>
+  <div class="as-fig"><h3>1.2 Daños por severidad</h3><p>Criterios: leve, superficial o estético; moderado, reparación localizada; severo, reconstrucción del elemento; crítico, riesgo que exige acción inmediata.</p>${bars(SEVK.map(k => [SEV[k].n + ' · ' + SEV[k].d, D.filter(d => d.sev === k).length, `${D.filter(d => d.sev === k).length} (${pct(D.filter(d => d.sev === k).length, D.length)} %)`]))}</div>
+  <h2 class="pb">2. Dónde está el daño</h2>
+  <div class="as-fig"><h3>2.1 Daños por piso y componente</h3><p>Número de daños en cada piso. Entre más oscuro, más daños.</p>${heat(FL.filter(r => D.some(d => flOf(d) === r[0]) || (r[0] != null && r[0] > 0 && r[0] < 12)), G.map(([g, GG]) => [g, GG.short]), (f, g) => D.filter(d => flOf(d) === f && d.it.group === g).length)}</div>
+  <div class="as-fig"><h3>2.2 Daños en fachada por piso y cara</h3><p>F1 a F6 son las caras de la torre; F7 es el frente del local sobre la vía. «Varios pisos» reúne las franjas y vacíos que recorren toda la altura.</p>${heat([[12, 'Remate'], ...FL.filter(r => r[0] != null && r[0] > 0 && r[0] < 12), [null, 'Varios pisos']], FACH.map(f => [f.id, f.id]), (fl, f) => D.filter(d => d.it.fach === f && (fl === 12 ? /-REM$/.test(d.it.id) : fl === null ? d.it.floor == null && !/-REM$/.test(d.it.id) : d.it.floor === fl)).length)}</div>
+  <div class="as-fig"><h3>2.3 Tipos de daño más frecuentes</h3>${bars([...tiposTop.map(([t, n]) => [t, n, `${n} (${pct(n, D.length)} %)`]), ...(otros ? [['Otros tipos', otros, `${otros} (${pct(otros, D.length)} %)`]] : [])])}</div>
+  <h2 class="pb">3. Planos de daños de las fachadas</h2>
+  <p>Cada cara vista desde el exterior. Cada recuadro es la cara exterior de un apartamento, con sus ventanas y balcón; el color es la severidad máxima de los daños atribuidos al sismo en ese recuadro y el número indica cuántos son. Verde: inspeccionado sin daño por el sismo. Gris claro: pendiente de inspección.</p>${legend}${planos}
+  <h2 class="pb">4. Cuadro de cantidades de obra</h2>
+  <p>Cantidades consolidadas de los daños atribuidos al sismo. Es la base común para las cotizaciones: cada oferente debe cotizar estas mismas actividades y cantidades, de modo que las ofertas sean comparables entre sí y verificables contra este informe.</p>
+  <div class="as-fig">${bars(QL.map(q => [`${q.code} · ${q.name}`, q.n, `${fmt(q.total)} ${q.unit} · ${q.n} ubicación${q.n > 1 ? 'es' : ''}`]), 230)}<p>La barra indica en cuántos lugares se requiere la actividad; el texto, la cantidad total.</p></div>
+  <table><tr><th>Código</th><th style="width:30%">Actividad de reparación</th><th>Unidad</th><th class="num">Cantidad</th><th class="num">Ubic.</th><th class="num">Comunes</th><th class="num">Fachadas</th><th class="num">Aptos</th><th class="num">Locales</th><th style="width:11%">Valor unitario</th><th style="width:11%">Valor total</th></tr>
+  ${QL.map(q => `<tr><td>${q.code}</td><td>${esc(q.name)}</td><td>${esc(q.unit)}</td><td class="num"><b>${fmt(q.total)}</b></td><td class="num">${q.n}</td>${['comunes', 'fachadas', 'aptos', 'privadas'].map(g => `<td class="num">${q.g[g] ? fmt(q.g[g]) : ''}</td>`).join('')}<td></td><td></td></tr>`).join('') || '<tr><td colspan="11">Sin actividades registradas.</td></tr>'}</table>
+  <h3>4.1 De dónde sale cada cantidad</h3><p>Códigos de los daños que componen cada actividad. Con el código se ubica el daño en la sección 5 y en el informe técnico.</p>
+  <table>${QL.map(q => `<tr><th style="width:22%">${q.code} · ${fmt(q.total)} ${esc(q.unit)}</th><td class="as-cods">${q.cods.map(esc).join(' · ')}</td></tr>`).join('')}</table>
+  <h2 class="pb">5. Relación de daños atribuidos al sismo</h2>
+  <p>Un renglón por daño. «Rep.» es el código de la actividad de reparación del cuadro de cantidades.</p>${relacion || '<p>No hay daños atribuidos al sismo registrados.</p>'}
+  <h2 class="pb">6. Método y alcance</h2>
+  <p>La inspección se hizo elemento por elemento sobre un inventario tomado de los planos aprobados del edificio. En cada daño el profesional responsable registró el elemento afectado, el tipo de daño, la severidad, la atribución al sismo con su justificación, la reparación recomendada y la cantidad de obra, con fotografías numeradas que conservan fecha y autor. Este informe resume esos registros y no agrega valoraciones distintas a las del profesional responsable.</p>
+  <p>Este documento incluye únicamente los daños atribuidos al sismo, directamente o como agravamiento de una condición anterior. No contiene precios: los valores de reparación corresponden a las cotizaciones que se elaboren sobre el cuadro de cantidades de la sección 4.</p>
+  <div style="margin-top:60px;break-inside:avoid"><div style="border-top:1px solid #111;width:320px;padding-top:6px"><b>${esc(main.nombre || '')}</b><br>${esc(main.profesion || '')}${main.matricula ? ' · Matrícula ' + esc(main.matricula) : ''}<br>Profesional responsable de la inspección</div></div>`;
+  return { html, draft };
+}
+
+let repKind = 'tecnico';
+async function buildReport(draft, scope = 'todo', kind = 'tecnico') {
+  repKind = kind;
   draft = ITEMS.some(it => (scope === 'todo' || it.group === scope || it.fach === scope) && !isDone(it.id));
-  const html = reportHTML(draft, scope);
+  let html; if (kind === 'aseguradora') { const a = aseguradoraHTML(); html = a.html; draft = a.draft; scope = 'todo'; } else html = reportHTML(draft, scope);
   $('#paper').innerHTML = html;
   $('#report').style.display = 'block'; $('#report').scrollTop = 0;
   $('#repDl').onclick = () => downloadReport(draft, scope);
@@ -2454,7 +2547,7 @@ async function blobToDataURL(b) { return new Promise(r => { const f = new FileRe
 async function downloadReport(draft, scope = 'todo') {
   const btn = $('#repDl'); btn.disabled = true; btn.textContent = 'Preparando archivo…';
   try {
-    const tmp = document.createElement('div'); tmp.innerHTML = reportHTML(draft, scope);
+    const tmp = document.createElement('div'); tmp.innerHTML = repKind === 'aseguradora' ? aseguradoraHTML().html : reportHTML(draft, scope);
     const imgs = $$('img[data-ph]', tmp); let k = 0;
     for (const img of imgs) {
       k++; if (k % 10 === 0) btn.textContent = `Incluyendo fotos ${k}/${imgs.length}…`;
@@ -2467,7 +2560,7 @@ async function downloadReport(draft, scope = 'todo') {
       img.removeAttribute('data-ph');
     }
     const doc = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Informe de inspección · KOA</title><style>${REPORT_CSS}</style></head><body><div class="paper">${tmp.innerHTML}</div></body></html>`;
-    await dl(`KOA-informe-${scope === 'todo' ? 'inspeccion' : scope}-${draft ? 'BORRADOR-' : ''}${new Date().toISOString().slice(0, 10)}.html`, new Blob([doc], { type: 'text/html' }));
+    await dl(`KOA-informe-${repKind === 'aseguradora' ? 'aseguradora' : scope === 'todo' ? 'inspeccion' : scope}-${draft ? (repKind === 'aseguradora' ? 'PRELIMINAR-' : 'BORRADOR-') : ''}${new Date().toISOString().slice(0, 10)}.html`, new Blob([doc], { type: 'text/html' }));
   } finally { btn.disabled = false; btn.textContent = 'Descargar informe (.html)'; }
 }
 $('#repClose').onclick = () => { $('#report').style.display = 'none'; };
