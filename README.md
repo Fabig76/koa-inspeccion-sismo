@@ -96,7 +96,7 @@ El servidor aplica estas reglas; la página solo las refleja. Una ficha de facha
 ## Modelo 3D de la pantalla de inicio
 
 - Muestra el edificio con sus fachadas (misma distribución de `FACH_DEF`), los colores reales (azul en franjas y muros ciegos, balcones amarillos), calles, andenes, rampas y las puertas vehiculares de los sótanos −1 (cara oriental, ejes C–D) y −2 (testero norte, ejes 7–8), tomadas de las plantas de la licencia.
-- **Avance:** el recuadro de cada apartamento se pinta sobre la fachada según el estado de su ficha, y una línea de color marca el avance general de cada piso. El botón **Ver avance por piso** cambia a la vista por pisos con su leyenda y la tabla de porcentajes.
+- **Avance:** el recuadro de cada apartamento se pinta sobre la fachada según el estado de su ficha, y una línea de color marca el avance general de cada piso. Tiene tres vistas: **Edificio original** (sin resultados de inspección, para comparar), **Con revisiones** y **Avance por piso**, con su leyenda y la tabla de porcentajes.
 - El terreno, los árboles y los anchos de vía son una ambientación aproximada.
 - El informe se puede generar por partes (una fachada a la vez) e incluye el **plano de daños** de cada fachada.
 

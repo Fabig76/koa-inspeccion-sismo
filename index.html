@@ -103,7 +103,10 @@ h2,h3,h4{letter-spacing:-.3px}
 .canvas3d canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
 .canvas3d .tip{position:absolute;left:12px;bottom:10px;font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.75);padding:4px 9px;border-radius:999px;pointer-events:none}
 .canvas3d .hover{position:absolute;right:12px;top:12px;font-size:12.5px;font-weight:600;background:rgba(255,255,255,.88);padding:6px 11px;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.08);pointer-events:none;opacity:0;transition:opacity .15s}
-.canvas3d .mode3d{position:absolute;left:12px;top:12px;border:0;border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:600;background:rgba(255,255,255,.9);color:#0a84ff;box-shadow:0 4px 14px rgba(0,0,0,.1);cursor:pointer}
+.canvas3d .mode3d{position:absolute;left:12px;top:12px;display:flex;gap:3px;padding:3px;border-radius:999px;background:rgba(255,255,255,.92);box-shadow:0 4px 14px rgba(0,0,0,.12);max-width:calc(100% - 24px)}
+.canvas3d .mode3d button{border:0;border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:600;background:transparent;color:#0a84ff;cursor:pointer;white-space:nowrap}
+.canvas3d .mode3d button.on{background:#0a84ff;color:#fff}
+@media(max-width:520px){.canvas3d .mode3d{left:8px;top:8px;gap:1px}.canvas3d .mode3d button{padding:6px 8px;font-size:11px}}
 [data-theme=dark] .canvas3d .mode3d{background:rgba(30,30,36,.9)}
 .leg3d{margin-top:12px;font-size:12.5px;line-height:1.35;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
 .leg3d b{font-size:13px;flex-basis:100%}.leg3d .k{display:inline-flex;align-items:center;gap:6px}.leg3d i{width:13px;height:13px;border-radius:3px;flex:none;display:inline-block}
@@ -1302,7 +1305,7 @@ async function buildingScene(el, onPick) {
   el.appendChild(renderer.domElement);
   const hover = document.createElement('div'); hover.className = 'hover'; el.appendChild(hover);
   const tip = document.createElement('div'); tip.className = 'tip'; tip.textContent = 'Arrastre para girar · toque un piso'; el.appendChild(tip);
-  const tog = document.createElement('button'); tog.type = 'button'; tog.className = 'mode3d'; el.appendChild(tog);
+  const tog = document.createElement('div'); tog.className = 'mode3d'; tog.setAttribute('role', 'group'); tog.innerHTML = [['orig', 'Edificio original'], ['rev', 'Con revisiones'], ['piso', 'Avance por piso']].map(([k, t]) => `<button type="button" data-m3="${k}">${t}</button>`).join(''); el.appendChild(tog);
   const leg = el.nextElementSibling?.classList.contains('legend') ? el.nextElementSibling : el.parentNode.appendChild(document.createElement('div')); leg.className = 'leg3d';
   leg.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) onPick(+b.dataset.f); });
   const scene = new THREE.Scene();
@@ -1345,6 +1348,7 @@ async function buildingScene(el, onPick) {
   floors[-1] = s1; floors[-2] = s2;
   const roof = mk(ext(L, .25), 0xb9bec8, 1, 12, 'Cubierta', false); roof.position.y = HT; floors[12] = roof;
   [[19.5, 1.5, 5, 4.5, 2.6], [38, 21.5, 4.5, 5, 2.6], [20, 6.5, 4, 3.5, 1.6], [34, 23, 3.5, 5, 1.6]].forEach(([x, y, w, dp, h]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, dp), std(0xe4e2dc)); b.position.set(x + w / 2, HT + .25 + h / 2, -(y + dp / 2)); b.castShadow = true; root.add(b); });
+  let limpio = false; // vista «Edificio original»: sin colores de inspección
   // Fachadas reales: una textura por cara, dibujada con la misma distribución de la sección Fachadas
   const FACES = { F1: [[0, 0], [44, 0]], F2: [[44, 0], [44, 42]], F3: [[44, 42], [33, 42]], F4: [[33, 42], [33, 11]], F5: [[33, 11], [0, 11]], F6: [[0, 11], [0, 0]] };
   const real = new THREE.Group(); root.add(real); const faces = [];
@@ -1358,7 +1362,7 @@ async function buildingScene(el, onPick) {
   const tex = cv => { const t = new THREE.CanvasTexture(cv); if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; };
   const balc = std(0xF5B30F, { roughness: .6, emissive: 0xF5B30F, emissiveIntensity: .22 }), slabM = std(0xdedbd3);
   const glass = (c, x, y, w, h) => { const g = c.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, DK ? '#f6d98a' : '#6f8aa8'); g.addColorStop(1, DK ? '#6b7c95' : '#2f4359'); c.fillStyle = '#fbfbf9'; c.fillRect(x - 2, y - 2, w + 4, h + 4); c.fillStyle = g; c.fillRect(x, y, w, h); c.fillStyle = '#fbfbf9'; c.fillRect(x + w / 2 - 1, y, 2, h); };
-  const tint = (c, id, x, y, w, h) => { if (!BY_ID[id] || itemState(id) === 'pendiente') return; c.save(); c.globalAlpha = .62; c.fillStyle = stateColor(id); c.fillRect(x, y, w, h); c.globalAlpha = 1; c.strokeStyle = stateColor(id); c.lineWidth = 5; c.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5); c.restore(); };
+  const tint = (c, id, x, y, w, h) => { if (limpio || !BY_ID[id] || itemState(id) === 'pendiente') return; c.save(); c.globalAlpha = .62; c.fillStyle = stateColor(id); c.fillRect(x, y, w, h); c.globalAlpha = 1; c.strokeStyle = stateColor(id); c.lineWidth = 5; c.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5); c.restore(); };
   const AZ = '#17497c', GR = '#8d9bb5', AM = '#F5B30F';
   const drawFace = F => {
     const { f, cv, len } = F, c = cv.getContext('2d'), Wc = cv.width, Hc = cv.height, tot = f.cols.reduce((t, k) => t + k.w, 0), top = PX, fh = HF * PX;
@@ -1444,26 +1448,26 @@ async function buildingScene(el, onPick) {
       if (sevMax >= 2) c = new THREE.Color(sevMax === 3 ? 0xaf52de : 0xff3b30).lerp(c, .35);
       else if (sevMax === 1) c = new THREE.Color(0xff9f0a).lerp(c, .45);
       const tocado = st.done > 0 || sevMax >= 0;
-      if (+f < 0 || porPiso) m.material.color.copy(c); else m.material.color.setHex(+f === 12 ? 0xb9bec8 : 0xf1efe9);
-      if (rings[f]) { rings[f].material.color.copy(c); rings[f].material.emissive.copy(c); rings[f].material.emissiveIntensity = .35; rings[f].visible = !porPiso && tocado; }
+      if (limpio) m.material.color.setHex(+f < 0 ? (+f === -1 ? 0x9fb3d8 : 0x8aa0c8) : +f === 12 ? 0xb9bec8 : 0xf1efe9); else if (+f < 0 || porPiso) m.material.color.copy(c); else m.material.color.setHex(+f === 12 ? 0xb9bec8 : 0xf1efe9);
+      if (rings[f]) { rings[f].material.color.copy(c); rings[f].material.emissive.copy(c); rings[f].material.emissiveIntensity = .35; rings[f].visible = !porPiso && !limpio && tocado; }
       m.userData.info = `${m.userData.label} · ${st.done}/${st.total} elementos (${st.pct}%)` + (st.con ? ` · ${st.con} con daño` : '');
       filas.push({ f: +f, n: m.userData.label.split(' · ')[0], c: '#' + c.getHexString(), st, sev: sevMax });
     }
     faces.forEach(drawFace); draw7();
     const ch = (col, t) => `<span class="k"><i style="background:${col}"></i>${t}</span>`;
-    leg.innerHTML = porPiso
+    leg.innerHTML = limpio ? `<b>Edificio original</b><span class="k">El edificio con sus colores reales, sin los resultados de la inspección. Toque «Con revisiones» para ver el estado de cada apartamento, o «Avance por piso» para el resumen por pisos.</span>` : porPiso
       ? `<b>Qué significan los colores</b><span class="k"><i style="background:linear-gradient(90deg,#d7deea,#34c759);width:34px"></i>de gris a verde: cuánto del piso ya se revisó</span>${ch('#ff9f0a', 'hay daño moderado en el piso')}${ch('#ff3b30', 'hay daño severo')}${ch('#af52de', 'hay daño crítico')}<b style="margin-top:6px">Avance de cada piso</b><div class="rows">${filas.sort((a, b) => b.f - a.f).map(r => `<button type="button" data-f="${r.f}"><i style="background:${r.c}"></i><span>${esc(r.n)}</span><em>${r.st.pct}%</em><small>${r.st.con ? r.st.con + ' con daño' : r.st.done ? 'va sin daño' : 'sin revisar'}</small></button>`).join('')}</div>`
       : `<b>Colores sobre la fachada</b>${ch('#f4f3ee;border:1px solid #999', 'sin color: pendiente')}${ch('#34c759', 'sin daño')}${ch('#30b0c7', 'levantado, por clasificar')}${ch(SEV.leve.c, 'leve')}${ch(SEV.moderado.c, 'moderado')}${ch(SEV.severo.c, 'severo')}${ch(SEV.critico.c, 'crítico')}<span class="k" style="opacity:.8">La línea de color en un piso indica su avance general.</span>`;
   };
-  const setMode = v => { porPiso = v; real.visible = !v; tog.textContent = v ? 'Ver fachadas reales' : 'Ver avance por piso'; for (let f = 1; f <= 11; f++) floors[f].scale.y = v ? .93 : 1; colorize(); };
-  tog.onclick = () => setMode(!porPiso); setMode(false);
+  const setMode = m => { if (m === true) m = 'piso'; if (m === false) m = 'rev'; const v = m === 'piso'; porPiso = v; limpio = m === 'orig'; real.visible = !v; $$('[data-m3]', tog).forEach(b => b.classList.toggle('on', b.dataset.m3 === m)); for (let f = 1; f <= 11; f++) floors[f].scale.y = v ? .93 : 1; try { sessionStorage.setItem('koa_m3', m); } catch { } colorize(); };
+  tog.onclick = e => { const b = e.target.closest('[data-m3]'); if (b) setMode(b.dataset.m3); }; { let m0 = 'rev'; try { m0 = sessionStorage.getItem('koa_m3') || 'rev'; } catch { } setMode(['orig', 'rev', 'piso'].includes(m0) ? m0 : 'rev'); }
   const controls = new Orbit(cam, renderer.domElement);
   controls.target.set(0, 11, 0); controls.enableDamping = true; controls.autoRotate = true; controls.autoRotateSpeed = .55;
   controls.minDistance = 45; controls.maxDistance = 220; controls.maxPolarAngle = Math.PI * .5;
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let hot = null, downAt = null;
   const pick = ev => { const r = renderer.domElement.getBoundingClientRect(); ptr.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, cam); const h = ray.intersectObjects(pickables, false)[0]; return h ? h.object : null; };
   const glow = (o, hex) => { o.material.emissive?.setHex(hex); };
-  const setHot = o => { if (hot === o) return; if (hot) glow(hot, 0); hot = o; if (hot) { glow(hot, 0x1a3d80); hover.textContent = hot.userData.info || hot.userData.label; hover.style.opacity = 1; } else hover.style.opacity = 0; };
+  const setHot = o => { if (hot === o) return; if (hot) glow(hot, 0); hot = o; if (hot) { glow(hot, 0x1a3d80); hover.textContent = (limpio ? '' : hot.userData.info) || hot.userData.label; hover.style.opacity = 1; } else hover.style.opacity = 0; };
   renderer.domElement.addEventListener('pointermove', ev => setHot(pick(ev)));
   renderer.domElement.addEventListener('pointerleave', () => setHot(null));
   renderer.domElement.addEventListener('pointerdown', ev => { downAt = [ev.clientX, ev.clientY]; controls.autoRotate = false; });
@@ -1581,7 +1585,7 @@ function vInicio() {
     <div class="stat glass"><small><span class="dotc" style="background:var(--green)"></span>Fotos de evidencia</small><b>${s.fotos}</b></div>
   </div>
   <div class="grid2 home3d">
-    <div class="card glass"><h3 style="margin:0 0 4px">Modelo 3D del edificio</h3><div class="muted" style="font-size:12.5px;margin-bottom:12px">Sobre cada fachada, el recuadro de cada apartamento se pinta según su estado; la franja de cada piso muestra el avance y la severidad del piso completo. Toque un piso para ir a él, o use «Ver avance por piso» para la vista por pisos.</div>
+    <div class="card glass"><h3 style="margin:0 0 4px">Modelo 3D del edificio</h3><div class="muted" style="font-size:12.5px;margin-bottom:12px">Tres vistas: «Edificio original», tal como es; «Con revisiones», con cada apartamento pintado según su estado y severidad; y «Avance por piso», con el resumen de cada piso. Toque un piso para ir a él.</div>
       <div id="bld3d" class="canvas3d"></div>
       <div class="legend"><span><i style="background:#d7deea"></i>Sin inspeccionar</span><span><i style="background:#34c759"></i>Inspeccionado</span><span><i style="background:#ff9f0a"></i>Daño moderado</span><span><i style="background:#ff3b30"></i>Daño severo</span><span><i style="background:#af52de"></i>Crítico</span></div>
     </div>
