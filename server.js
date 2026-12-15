@@ -221,6 +221,16 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { ok: true, id });
       }
       m = p.match(/^\/api\/prop\/aportes\/([a-z0-9]+)$/);
+      if (m && req.method === 'PUT') {
+        if (state.config.locked) return json(res, 423, { error: 'La inspección ya está cerrada: no se reciben más cambios.' });
+        const a = aportes.items[m[1]]; if (!a || a.apto !== yo.apto || a.estado === 'retirado') return json(res, 404, { error: 'no existe' });
+        if (a.estado !== 'nuevo') return json(res, 409, { error: 'El ingeniero ya revisó esta foto: no se puede cambiar.' });
+        let b; try { b = JSON.parse(await body(req, 8192)); } catch { return json(res, 400, { error: 'Solicitud inválida' }); }
+        const desc = String(b.desc || '').trim().slice(0, 500);
+        if (desc.length < 5) return json(res, 400, { error: 'Escriba una descripción breve de lo que muestra la foto.' });
+        if (desc !== a.desc) { a.descAntes = (a.descAntes || []).concat({ desc: a.desc, at: Date.now() }).slice(-5); a.desc = desc; a.editadoAt = Date.now(); writeJSON(F.aportes, aportes); audit({ ev: 'aporte_editado', apto: yo.apto, id: a.id }); }
+        return json(res, 200, { ok: true });
+      }
       if (m && req.method === 'DELETE') {
         const a = aportes.items[m[1]]; if (!a || a.apto !== yo.apto || a.estado === 'retirado') return json(res, 404, { error: 'no existe' });
         if (a.estado !== 'nuevo') return json(res, 409, { error: 'El ingeniero ya revisó esta foto: no se puede retirar.' });

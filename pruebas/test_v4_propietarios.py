@@ -55,6 +55,10 @@ T('reenviar la misma foto no la duplica', call('POST', '/api/prop/aportes', p4, 
 s, j = call('GET', '/api/prop/mis', p4); T('ve sus fotos', s == 200 and len(j['aportes']) == 1 and j['aportes'][0]['muro'] == 'fachada')
 T('ve su propia foto', call('GET', '/api/prop/fotos/aaaaaaaa0001', p4)[0] == 200)
 T('otro apartamento no ve esa foto', call('GET', '/api/prop/fotos/aaaaaaaa0001', p5)[0] == 404)
+_id = j['aportes'][0]['id']
+T('puede corregir la descripción de lo que ya envió', call('PUT', '/api/prop/aportes/' + _id, p4, {'desc': 'Descripción corregida por el propietario'})[0] == 200 and call('GET', '/api/prop/mis', p4)[1]['aportes'][0]['desc'].startswith('Descripción corregida'))
+T('no acepta descripción vacía', call('PUT', '/api/prop/aportes/' + _id, p4, {'desc': ''})[0] == 400)
+T('otro apartamento no puede editarla', call('PUT', '/api/prop/aportes/' + _id, p5, {'desc': 'intento ajeno de cambio'})[0] == 404)
 T('al volver a entrar recibe su nombre para no repetirlo', bool((j.get('quien') or {}).get('nombre')))
 T('otro apartamento no ve esos aportes', len(call('GET', '/api/prop/mis', p5)[1]['aportes']) == 0)
 T('otro apartamento no recibe datos de contacto ajenos', call('GET', '/api/prop/mis', p5)[1].get('quien') is None)
