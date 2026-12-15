@@ -55,7 +55,9 @@ T('reenviar la misma foto no la duplica', call('POST', '/api/prop/aportes', p4, 
 s, j = call('GET', '/api/prop/mis', p4); T('ve sus fotos', s == 200 and len(j['aportes']) == 1 and j['aportes'][0]['muro'] == 'fachada')
 T('ve su propia foto', call('GET', '/api/prop/fotos/aaaaaaaa0001', p4)[0] == 200)
 T('otro apartamento no ve esa foto', call('GET', '/api/prop/fotos/aaaaaaaa0001', p5)[0] == 404)
+T('al volver a entrar recibe su nombre para no repetirlo', bool((j.get('quien') or {}).get('nombre')))
 T('otro apartamento no ve esos aportes', len(call('GET', '/api/prop/mis', p5)[1]['aportes']) == 0)
+T('otro apartamento no recibe datos de contacto ajenos', call('GET', '/api/prop/mis', p5)[1].get('quien') is None)
 T('otro apartamento no retira el aporte', call('DELETE', '/api/prop/aportes/' + ap, p5)[0] == 404)
 # equipo
 s, j = call('GET', '/api/aportes', ing); T('ingeniero ve los aportes sin dirección IP', s == 200 and len(j['items']) == 1 and 'ip' not in j['items'][0] and j['items'][0]['nombre'] == 'Persona de prueba')

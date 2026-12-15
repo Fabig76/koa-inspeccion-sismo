@@ -190,7 +190,7 @@ const server = http.createServer(async (req, res) => {
       const yo = propOf(req); if (!yo) return json(res, 401, { error: 'login' });
       const mios = () => aportesDe(yo.apto).filter(a => a.estado !== 'retirado').sort((a, b) => a.at - b.at);
       if (p === '/api/prop/logout' && req.method === 'POST') { const t = (req.headers.authorization || '').replace(/^Bearer\s+/i, ''); delete psess[sha(t)]; savePsess(); return json(res, 200, { ok: true }); }
-      if (p === '/api/prop/mis' && req.method === 'GET') return json(res, 200, { apto: yo.apto, max: MAX_APORTES, porMuro: MAX_MURO, cerrado: !!state.config.locked, aportes: mios().map(a => ({ id: a.id, muro: a.muro, desc: a.desc, foto: a.foto, at: a.at, visto: a.estado === 'visto' || a.estado === 'descartado' })) });
+      if (p === '/api/prop/mis' && req.method === 'GET') return json(res, 200, { apto: yo.apto, max: MAX_APORTES, porMuro: MAX_MURO, cerrado: !!state.config.locked, quien: (l => l ? { nombre: l.nombre || '', tel: l.tel || '' } : null)(aportesDe(yo.apto).sort((a, b) => b.at - a.at)[0]), aportes: mios().map(a => ({ id: a.id, muro: a.muro, desc: a.desc, foto: a.foto, at: a.at, visto: a.estado === 'visto' || a.estado === 'descartado' })) });
       let m = p.match(/^\/api\/prop\/fotos\/([^/]+)$/);
       if (m) {
         if (!FOTO_RE.test(m[1])) return json(res, 400, { error: 'id' });
