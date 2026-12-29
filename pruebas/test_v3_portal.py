@@ -103,6 +103,7 @@ async def main():
         await pg.click('[data-view="informe"]'); await pg.select_option('#repScope','F1'); await pg.click('#genRep'); await pg.wait_for_selector('#paper .elev')
         txt=await pg.inner_text('#paper'); T('informe F1 con plano y código', 'F1-A1002-D1' in txt and 'Plano' in txt and 'F-000' in txt and 'Apartamentos' not in txt.split('7. Fachadas')[1][:20000].replace('apartamentos','') or 'F1-A1002-D1' in txt)
         T('informe parcial no incluye otras secciones', '8.1 Estado de los muros' not in txt)
+        T('informe: el procedimiento es el de la reparación recomendada', 'Delimitar por percusión' in txt and 'Justificación:' in txt and 'Retirar el pañete suelto hasta encontrar material firme' not in txt)
         await pg.screenshot(path='/tmp/koa-informe.png'); await pg.click('#repClose')
         await pg.select_option('#repScope','todo'); await pg.click('#genRep'); await pg.wait_for_selector('#paper .elev'); txt=await pg.inner_text('#paper'); T('informe completo', '8.1 Estado de los muros' in txt and 'F2 ·' in txt); await pg.click('#repClose')
         await ctx.close()

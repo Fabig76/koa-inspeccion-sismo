@@ -129,3 +129,7 @@ El servidor aplica estas reglas; la página solo las refleja. Una ficha de facha
 rm -rf /tmp/koadata; KOA_ADMIN='admin1:AdminPrueba123' PORT=8123 DATA_DIR=/tmp/koadata node server.js &
 python3 pruebas/test_v3_servidor.py && python3 pruebas/test_v3_portal.py
 ```
+
+## Procedimiento de reparación (fijo por actividad)
+
+Cada reparación recomendada (R01 a R23) tiene un procedimiento fijo con sus pasos y su justificación (`PROC` en `index.html`), aprobado por la administración el 29 de diciembre de 2026. El informe muestra siempre el procedimiento de la reparación elegida; el ingeniero solo escribe el comentario técnico. En R99 el procedimiento lo escribe el ingeniero. Si un registro antiguo tenía un texto escrito a mano en ese campo, se conserva y sale en el informe como «Nota del ingeniero». El cambio no modifica los datos guardados.
